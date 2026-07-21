@@ -185,7 +185,7 @@ export default function LoginPage() {
               required
               value={form.identity}
               onChange={(event) => updateField("identity", event.target.value)}
-              placeholder="admin یا 09120000000"
+              placeholder="نام کاربری یا شماره همراه"
               disabled={loading}
               error={errors.identity}
             />

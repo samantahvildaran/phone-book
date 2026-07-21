@@ -259,7 +259,7 @@ export default function ContactEditPage() {
             required
             value={form.first_name}
             onChange={(e) => updateField("first_name", e.target.value)}
-            placeholder="مثلاً یوسف"
+            placeholder="نام"
             error={errors.first_name}
           />
 
@@ -267,7 +267,7 @@ export default function ContactEditPage() {
             label="نام خانوادگی"
             value={form.last_name}
             onChange={(e) => updateField("last_name", e.target.value)}
-            placeholder="مثلاً شاکر اردکانی"
+            placeholder="نام خانوادگی"
             error={errors.last_name}
           />
 
@@ -276,7 +276,7 @@ export default function ContactEditPage() {
             required
             value={form.mobile}
             onChange={(e) => updateField("mobile", e.target.value)}
-            placeholder="09107860475"
+            placeholder="09xxxxxxxxx"
             dir="ltr"
             className="text-left"
             error={errors.mobile}
@@ -286,7 +286,7 @@ export default function ContactEditPage() {
             label="تلفن ثابت"
             value={form.phone}
             onChange={(e) => updateField("phone", e.target.value)}
-            placeholder="03532229106"
+            placeholder="شماره ثابت"
             dir="ltr"
             className="text-left"
             error={errors.phone}
@@ -296,7 +296,7 @@ export default function ContactEditPage() {
             label="ایمیل"
             value={form.email}
             onChange={(e) => updateField("email", e.target.value)}
-            placeholder="example@mail.com"
+            placeholder="ایمیل"
             dir="ltr"
             className="text-left"
             error={errors.email}
@@ -306,7 +306,7 @@ export default function ContactEditPage() {
             label="شرکت / عنوان"
             value={form.company}
             onChange={(e) => updateField("company", e.target.value)}
-            placeholder="مثلاً زاگرس رایان"
+            placeholder="نام شرکت"
             error={errors.company}
           />
 
@@ -314,7 +314,7 @@ export default function ContactEditPage() {
             label="نوع آشنایی"
             value={form.acquaintance_type}
             onChange={(e) => updateField("acquaintance_type", e.target.value)}
-            placeholder="مثلاً گوگل"
+            placeholder="نحوه آشنایی"
             error={errors.acquaintance_type}
           />
 
