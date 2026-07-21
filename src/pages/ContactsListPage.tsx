@@ -405,7 +405,7 @@ export default function ContactsListPage() {
           <form
             noValidate
             onSubmit={handleQuickCreate}
-            className="grid gap-3 md:grid-cols-[1fr_1fr_auto]"
+            className="grid items-start gap-3 md:grid-cols-[1fr_1fr_auto]"
           >
             <TextInput
               value={quickName}
@@ -442,7 +442,7 @@ export default function ContactsListPage() {
             <button
               type="submit"
               disabled={quickLoading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#22c55e] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#16a34a] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-12 shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-[#22c55e] px-4 text-sm font-semibold text-white transition hover:bg-[#16a34a] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {quickLoading ? (
                 <Loader2 size={17} className="animate-spin" />
