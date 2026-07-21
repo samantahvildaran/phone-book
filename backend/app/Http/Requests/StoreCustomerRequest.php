@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class StoreCustomerRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'first_name' => $this->filled('first_name')
+                ? trim((string) $this->input('first_name'))
+                : null,
+
+            'last_name' => $this->filled('last_name')
+                ? trim((string) $this->input('last_name'))
+                : null,
+
+            'company' => $this->filled('company')
+                ? trim((string) $this->input('company'))
+                : null,
+
+            'email' => $this->filled('email')
+                ? trim((string) $this->input('email'))
+                : null,
+
+            'mobile' => $this->filled('mobile')
+                ? trim((string) $this->input('mobile'))
+                : null,
+
+            'phone' => $this->filled('phone')
+                ? trim((string) $this->input('phone'))
+                : null,
+
+            'acquaintance_type' => $this->filled('acquaintance_type')
+                ? trim((string) $this->input('acquaintance_type'))
+                : null,
+
+            'address' => $this->filled('address')
+                ? trim((string) $this->input('address'))
+                : null,
+
+            'birth_date' => $this->filled('birth_date')
+                ? $this->input('birth_date')
+                : null,
+
+            'first_purchase_date' => $this->filled('first_purchase_date')
+                ? $this->input('first_purchase_date')
+                : null,
+
+            'customer_type' => $this->filled('customer_type')
+                ? $this->input('customer_type')
+                : 'bronze',
+
+            'description' => $this->filled('description')
+                ? trim((string) $this->input('description'))
+                : null,
+        ]);
+    }
+
+    public function rules(): array
+    {
+        return [
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'company' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'mobile' => ['required', 'string', 'max:20', 'unique:customers,mobile'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'acquaintance_type' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string'],
+            'birth_date' => ['nullable', 'date'],
+            'first_purchase_date' => ['nullable', 'date'],
+            'customer_type' => ['nullable', Rule::in(['gold', 'silver', 'bronze', 'blacklist'])],
+            'description' => ['nullable', 'string'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'first_name.required' => 'نام الزامی است.',
+            'first_name.string' => 'نام باید متنی باشد.',
+            'first_name.max' => 'نام نباید بیشتر از ۱۰۰ کاراکتر باشد.',
+
+            'last_name.string' => 'نام خانوادگی باید متنی باشد.',
+            'last_name.max' => 'نام خانوادگی نباید بیشتر از ۱۰۰ کاراکتر باشد.',
+
+            'company.string' => 'نام شرکت باید متنی باشد.',
+            'company.max' => 'نام شرکت نباید بیشتر از ۲۵۵ کاراکتر باشد.',
+
+            'email.email' => 'فرمت ایمیل معتبر نیست.',
+            'email.max' => 'ایمیل نباید بیشتر از ۲۵۵ کاراکتر باشد.',
+
+            'mobile.required' => 'شماره همراه الزامی است.',
+            'mobile.string' => 'شماره همراه باید متنی باشد.',
+            'mobile.max' => 'شماره همراه نباید بیشتر از ۲۰ کاراکتر باشد.',
+            'mobile.unique' => 'این شماره همراه قبلاً ثبت شده است.',
+
+            'phone.string' => 'شماره تلفن باید متنی باشد.',
+            'phone.max' => 'شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.',
+
+            'acquaintance_type.string' => 'نوع آشنایی باید متنی باشد.',
+            'acquaintance_type.max' => 'نوع آشنایی نباید بیشتر از ۲۵۵ کاراکتر باشد.',
+
+            'address.string' => 'آدرس باید متنی باشد.',
+
+            'birth_date.date' => 'تاریخ تولد معتبر نیست.',
+            'first_purchase_date.date' => 'تاریخ اولین خرید معتبر نیست.',
+
+            'customer_type.in' => 'نوع مشتری معتبر نیست.',
+
+            'description.string' => 'توضیحات باید متنی باشد.',
+        ];
+    }
+}
