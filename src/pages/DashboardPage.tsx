@@ -676,7 +676,7 @@ function IncomingCallCard({
 
 export default function DashboardPage() {
   const toast = useToast();
-  const { startCall } = useCall();
+  const { startCall, incoming, dismissIncoming, acceptIncoming } = useCall();
 
   const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [loading, setLoading] = useState(true);
@@ -687,7 +687,17 @@ export default function DashboardPage() {
   const [contactsSearch, setContactsSearch] = useState("");
   const [contactsServerSearch, setContactsServerSearch] = useState("");
 
-  const [incomingCall, setIncomingCall] = useState<IncomingCall>(null);
+  const incomingCall: IncomingCall = incoming
+    ? {
+        phone: incoming.number,
+        customerName: incoming.customer
+          ? getFullName(incoming.customer) || "بدون نام"
+          : "شماره ناشناس",
+        customerType: getCustomerTypeLabel(incoming.customer?.customer_type),
+        address: incoming.customer?.address || "آدرسی ثبت نشده است",
+        status: "ringing",
+      }
+    : null;
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -771,13 +781,11 @@ export default function DashboardPage() {
   };
 
   const handleAcceptCall = () => {
-    if (!incomingCall) return;
-    setIncomingCall((prev) => (prev ? { ...prev, status: "connected" } : prev));
+    acceptIncoming();
   };
 
   const handleRejectCall = () => {
-    if (!incomingCall) return;
-    setIncomingCall(null);
+    dismissIncoming();
   };
 
   return (

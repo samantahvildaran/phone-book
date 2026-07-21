@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -19,6 +20,9 @@ import { useToast } from "../ui/ToastProvider";
 
 type CallContextValue = {
   startCall: (number: string, label?: string) => void;
+  incoming: IncomingCallData | null;
+  dismissIncoming: () => void;
+  acceptIncoming: () => void;
 };
 
 const CallContext = createContext<CallContextValue | null>(null);
@@ -31,15 +35,34 @@ export function useCall() {
 
 function fullName(contact?: Contact | null) {
   if (!contact) return "";
-  return contact.full_name || [contact.first_name, contact.last_name].filter(Boolean).join(" ");
+  return (
+    contact.full_name ||
+    [contact.first_name, contact.last_name].filter(Boolean).join(" ")
+  );
+}
+
+function customerTypeLabel(type?: string | null) {
+  switch (type) {
+    case "gold":
+      return "طلایی";
+    case "silver":
+      return "نقره‌ای";
+    case "bronze":
+      return "برنزی";
+    case "blacklist":
+      return "لیست سیاه";
+    default:
+      return "عادی";
+  }
 }
 
 export default function CallProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [incoming, setIncoming] = useState<IncomingCallData | null>(null);
-  const [outgoing, setOutgoing] = useState<{ number: string; label: string } | null>(
-    null,
-  );
+  const [outgoing, setOutgoing] = useState<{
+    number: string;
+    label: string;
+  } | null>(null);
   const [extension, setExtension] = useState(
     () => localStorage.getItem("voip_extension") || "",
   );
@@ -54,6 +77,17 @@ export default function CallProvider({ children }: { children: ReactNode }) {
     setOutgoing({ number: normalized, label: label || normalized });
   }, []);
 
+  const dismissIncoming = useCallback(() => {
+    setIncoming(null);
+    setFirstName("");
+    setLastName("");
+  }, []);
+
+  const acceptIncoming = useCallback(() => {
+    if (!incoming) return;
+    startCall(incoming.number, fullName(incoming.customer) || incoming.number);
+  }, [incoming, startCall]);
+
   useEffect(() => {
     let stopped = false;
 
@@ -66,6 +100,8 @@ export default function CallProvider({ children }: { children: ReactNode }) {
           if (call.is_new || key !== lastCallRef.current) {
             lastCallRef.current = key;
             setIncoming(call);
+            setFirstName("");
+            setLastName("");
           }
         }
       } catch {
@@ -91,11 +127,16 @@ export default function CallProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     try {
       localStorage.setItem("voip_extension", extension);
-      const response = await voipApi.call({ to: outgoing.number, from: extension });
+      const response = await voipApi.call({
+        to: outgoing.number,
+        from: extension,
+      });
       toast.success(response.message);
       window.setTimeout(() => setOutgoing(null), 1200);
-    } catch (error: any) {
-      toast.error(error?.message || "برقراری تماس انجام نشد.");
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "برقراری تماس انجام نشد.";
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -114,17 +155,31 @@ export default function CallProvider({ children }: { children: ReactNode }) {
         last_name: lastName,
         mobile: incoming.number,
       });
-      setIncoming((call) => (call ? { ...call, customer: response.data } : call));
+      setIncoming((call) =>
+        call ? { ...call, customer: response.data } : call,
+      );
       toast.success("مشتری ثبت شد.");
-    } catch (error: any) {
-      toast.error(error?.message || "ثبت مشتری انجام نشد.");
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "ثبت مشتری انجام نشد.";
+      toast.error(message);
     } finally {
       setLoading(false);
     }
   };
 
+  const contextValue = useMemo(
+    () => ({
+      startCall,
+      incoming,
+      dismissIncoming,
+      acceptIncoming,
+    }),
+    [startCall, incoming, dismissIncoming, acceptIncoming],
+  );
+
   return (
-    <CallContext.Provider value={{ startCall }}>
+    <CallContext.Provider value={contextValue}>
       {children}
 
       {incoming && (
@@ -136,13 +191,19 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                   <PhoneIncoming size={22} />
                 </div>
                 <div>
-                  <div className="text-sm font-bold text-emerald-600">تماس ورودی</div>
+                  <div className="text-sm font-bold text-emerald-600">
+                    تماس ورودی
+                  </div>
                   <div dir="ltr" className="mt-1 font-mono text-xl font-bold">
                     {incoming.number}
                   </div>
                 </div>
               </div>
-              <button onClick={() => setIncoming(null)} className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#222]">
+              <button
+                type="button"
+                onClick={dismissIncoming}
+                className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#222]"
+              >
                 <X size={18} />
               </button>
             </div>
@@ -150,19 +211,43 @@ export default function CallProvider({ children }: { children: ReactNode }) {
             {incoming.customer ? (
               <div className="mt-5 rounded-2xl bg-gray-50 p-4 dark:bg-[#171717]">
                 <div className="text-xs text-gray-500">مشتری</div>
-                <div className="mt-1 font-bold">{fullName(incoming.customer)}</div>
+                <div className="mt-1 font-bold">
+                  {fullName(incoming.customer)}
+                </div>
+                <div className="mt-2 text-xs text-gray-500">
+                  {customerTypeLabel(incoming.customer.customer_type)}
+                </div>
                 {incoming.customer.address && (
-                  <div className="mt-2 text-xs text-gray-500">{incoming.customer.address}</div>
+                  <div className="mt-2 text-xs text-gray-500">
+                    {incoming.customer.address}
+                  </div>
                 )}
               </div>
             ) : (
               <div className="mt-5 space-y-3">
-                <div className="text-sm font-bold">این شماره در سامانه ثبت نشده است</div>
-                <div className="grid grid-cols-2 gap-3">
-                  <TextInput value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="نام" disabled={loading} />
-                  <TextInput value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="نام خانوادگی" disabled={loading} />
+                <div className="text-sm font-bold">
+                  این شماره در سامانه ثبت نشده است
                 </div>
-                <button onClick={saveUnknownCustomer} disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">
+                <div className="grid grid-cols-2 gap-3">
+                  <TextInput
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    placeholder="نام"
+                    disabled={loading}
+                  />
+                  <TextInput
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
+                    placeholder="نام خانوادگی"
+                    disabled={loading}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={saveUnknownCustomer}
+                  disabled={loading}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                >
                   {loading && <Loader2 size={16} className="animate-spin" />}
                   ثبت مشتری
                 </button>
@@ -170,7 +255,8 @@ export default function CallProvider({ children }: { children: ReactNode }) {
             )}
 
             <button
-              onClick={() => startCall(incoming.number, fullName(incoming.customer) || incoming.number)}
+              type="button"
+              onClick={acceptIncoming}
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white"
             >
               <PhoneCall size={18} />
@@ -183,24 +269,43 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       {outgoing && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-3xl border border-gray-200 bg-white p-5 text-center shadow-2xl dark:border-[#222] dark:bg-[#0f0f0f]">
-            <button onClick={() => !loading && setOutgoing(null)} className="mr-auto block rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#222]">
+            <button
+              type="button"
+              onClick={() => !loading && setOutgoing(null)}
+              className="mr-auto block rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#222]"
+            >
               <X size={18} />
             </button>
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
-              {loading ? <Loader2 size={28} className="animate-spin" /> : <PhoneCall size={28} />}
+              {loading ? (
+                <Loader2 size={28} className="animate-spin" />
+              ) : (
+                <PhoneCall size={28} />
+              )}
             </div>
-            <div className="mt-3 text-sm text-gray-500">{loading ? "در حال برقراری تماس..." : "تماس با"}</div>
+            <div className="mt-3 text-sm text-gray-500">
+              {loading ? "در حال برقراری تماس..." : "تماس با"}
+            </div>
             <div className="mt-1 text-lg font-bold">{outgoing.label}</div>
-            <div dir="ltr" className="mt-1 font-mono">{outgoing.number}</div>
+            <div dir="ltr" className="mt-1 font-mono">
+              {outgoing.number}
+            </div>
             <TextInput
               value={extension}
-              onChange={(event) => setExtension(event.target.value.replace(/\D/g, ""))}
+              onChange={(event) =>
+                setExtension(event.target.value.replace(/\D/g, ""))
+              }
               placeholder="شماره داخلی شما"
               dir="ltr"
               className="mt-4 text-left"
               disabled={loading}
             />
-            <button onClick={placeCall} disabled={loading} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">
+            <button
+              type="button"
+              onClick={placeCall}
+              disabled={loading}
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+            >
               <PhoneCall size={18} />
               تماس
             </button>
