@@ -18,7 +18,7 @@ type UserInfo = {
 
 export default function Header({
   onMenuToggle,
-  title = "دفترچه تلفن",
+  title = "سامانه مشتریان",
 }: HeaderProps) {
   const navigate = useNavigate();
 

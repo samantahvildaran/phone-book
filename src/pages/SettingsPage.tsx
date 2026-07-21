@@ -7,7 +7,7 @@ export default function SettingsPage() {
         </h1>
 
         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-          تنظیمات عمومی دفترچه تلفن در این بخش قرار می‌گیرد.
+          تنظیمات عمومی سامانه در این بخش قرار می‌گیرد.
         </p>
       </section>
 

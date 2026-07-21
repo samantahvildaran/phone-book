@@ -199,7 +199,7 @@ export default function ContactDetailsPage() {
             </h1>
 
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              اطلاعات کامل، خریدها، درخواست‌های خدمات و پیامک‌های مشتری.
+              مشخصات، خریدها، خدمات و پیامک‌های این مشتری
             </p>
           </div>
 

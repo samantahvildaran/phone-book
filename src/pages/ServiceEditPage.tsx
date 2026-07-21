@@ -125,7 +125,7 @@ export default function ServiceEditPage() {
     try {
       await servicesApi.update(serviceId, payload);
 
-      toast.success("خدمت با موفقیت بروزرسانی شد.");
+      toast.success("خدمت با موفقیت ذخیره شد.");
       navigate("/services", { replace: true });
     } catch (err: any) {
       const message = err?.message || "ویرایش خدمت انجام نشد.";

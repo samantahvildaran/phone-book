@@ -354,10 +354,10 @@ function ContactsQuickList({
 
         <div>
           <h2 className="text-sm font-extrabold text-gray-900 dark:text-white">
-            لیست مخاطبین
+            لیست مشتریان
           </h2>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            جستجو و شروع سریع تماس با مخاطبین
+            جستجو و تماس با مشتریان
           </p>
         </div>
       </div>
@@ -395,7 +395,7 @@ function ContactsQuickList({
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#1e1e1e]/50 dark:bg-[#111] dark:text-gray-300 dark:hover:bg-[#151515]"
         >
           <RefreshCw size={16} />
-          پاکسازی
+          پاک کردن
         </button>
       </div>
 
@@ -406,7 +406,7 @@ function ContactsQuickList({
           </div>
         ) : contacts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-500 dark:border-[#222] dark:bg-[#111] dark:text-gray-400">
-            مخاطبی پیدا نشد.
+            مشتری‌ای پیدا نشد.
           </div>
         ) : (
           <div className="space-y-2">
@@ -715,7 +715,7 @@ export default function DashboardPage() {
 
       setContacts(response.data || []);
     } catch (err: any) {
-      toast.error(err?.message || "خطا در دریافت مخاطبین");
+      toast.error(err?.message || "خطا در دریافت مشتریان");
     } finally {
       setContactsLoading(false);
     }
@@ -762,12 +762,12 @@ export default function DashboardPage() {
     const number = normalizePhone(contact.mobile || contact.phone);
 
     if (!number) {
-      toast.error("شماره‌ای برای تماس این مخاطب ثبت نشده است.");
+      toast.error("شماره‌ای برای تماس این مشتری ثبت نشده است.");
       return;
     }
 
     startCall(number, getFullName(contact) || number);
-    toast.success(`در حال شروع تماس با ${getFullName(contact) || number}`);
+    toast.success(`در حال تماس با ${getFullName(contact) || number}`);
   };
 
   const handleAcceptCall = () => {
@@ -786,11 +786,11 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-2">
             <h1 className="text-lg font-extrabold text-gray-900 dark:text-white">
-              داشبورد دفترچه تلفن
+              داشبورد
             </h1>
 
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              مدیریت تماس‌ها، مخاطبین و مشاهده تماس‌های دریافتی
+              مدیریت تماس‌ها و مشتریان
             </p>
           </div>
 
@@ -806,7 +806,7 @@ export default function DashboardPage() {
               ) : (
                 <RefreshCw size={17} />
               )}
-              بروزرسانی
+              به‌روزرسانی
             </button>
 
             <Link
@@ -814,7 +814,7 @@ export default function DashboardPage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-700"
             >
               <PhoneCall size={18} />
-              شروع تماس
+              مشتریان
             </Link>
           </div>
         </div>
@@ -877,11 +877,11 @@ export default function DashboardPage() {
             </div>
 
             <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-              لیست مخاطبین
+              لیست مشتریان
             </h2>
 
             <p className="mt-2 text-xs leading-6 text-gray-500 dark:text-gray-400">
-              مشاهده و مدیریت مخاطبین ثبت‌شده
+              مشاهده و مدیریت مشتریان
             </p>
           </Link>
 
@@ -894,11 +894,11 @@ export default function DashboardPage() {
             </div>
 
             <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-              افزودن مخاطب
+              افزودن مشتری
             </h2>
 
             <p className="mt-2 text-xs leading-6 text-gray-500 dark:text-gray-400">
-              ثبت مخاطب جدید در دفترچه تلفن
+              ثبت مشتری جدید
             </p>
           </Link>
 
@@ -915,7 +915,7 @@ export default function DashboardPage() {
             </h2>
 
             <p className="mt-2 text-xs leading-6 text-gray-500 dark:text-gray-400">
-              رابط کاربری ساده برای مدیریت شماره‌ها و شروع تماس
+              دسترسی سریع به شماره‌ها و تماس
             </p>
           </Link>
 

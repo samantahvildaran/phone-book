@@ -95,7 +95,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       toast.success(response.message);
       window.setTimeout(() => setOutgoing(null), 1200);
     } catch (error: any) {
-      toast.error(error?.message || "شروع تماس انجام نشد.");
+      toast.error(error?.message || "برقراری تماس انجام نشد.");
     } finally {
       setLoading(false);
     }
@@ -157,7 +157,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="mt-5 space-y-3">
-                <div className="text-sm font-bold">شماره در مشتریان ثبت نشده است</div>
+                <div className="text-sm font-bold">این شماره در سامانه ثبت نشده است</div>
                 <div className="grid grid-cols-2 gap-3">
                   <TextInput value={firstName} onChange={(event) => setFirstName(event.target.value)} placeholder="نام" disabled={loading} />
                   <TextInput value={lastName} onChange={(event) => setLastName(event.target.value)} placeholder="نام خانوادگی" disabled={loading} />
@@ -189,7 +189,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
               {loading ? <Loader2 size={28} className="animate-spin" /> : <PhoneCall size={28} />}
             </div>
-            <div className="mt-3 text-sm text-gray-500">{loading ? "در حال ارسال درخواست تماس" : "شروع تماس با"}</div>
+            <div className="mt-3 text-sm text-gray-500">{loading ? "در حال برقراری تماس..." : "تماس با"}</div>
             <div className="mt-1 text-lg font-bold">{outgoing.label}</div>
             <div dir="ltr" className="mt-1 font-mono">{outgoing.number}</div>
             <TextInput

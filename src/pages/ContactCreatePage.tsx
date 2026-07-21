@@ -155,10 +155,10 @@ export default function ContactCreatePage() {
     try {
       await contactsApi.create(payload);
 
-      toast.success("مخاطب با موفقیت ثبت شد.");
+      toast.success("مشتری با موفقیت ثبت شد.");
       navigate("/contacts", { replace: true });
     } catch (err: any) {
-      const message = err?.message || "ثبت مخاطب انجام نشد.";
+      const message = err?.message || "ثبت مشتری انجام نشد.";
 
       setGeneralError(message);
       toast.error(message);
@@ -171,11 +171,11 @@ export default function ContactCreatePage() {
     <main className="max-w-svw space-y-4 overflow-x-hidden p-4 sm:p-6">
       <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-[#1e1e1e]/50 dark:bg-[#0f0f0f]">
         <h1 className="text-base font-bold text-gray-900 dark:text-white">
-          افزودن مخاطب جدید
+          افزودن مشتری
         </h1>
 
         <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          اطلاعات مخاطب را وارد کنید.
+          اطلاعات مشتری را وارد کنید.
         </p>
       </section>
 
@@ -324,7 +324,7 @@ export default function ContactCreatePage() {
             ) : (
               <Save size={17} />
             )}
-            ذخیره مخاطب
+            ذخیره مشتری
           </button>
         </div>
       </form>

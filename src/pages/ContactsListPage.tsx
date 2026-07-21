@@ -229,7 +229,7 @@ export default function ContactsListPage() {
 
       await loadContacts();
     } catch (err: any) {
-      const message = err?.message || "افزودن سریع مشتری انجام نشد.";
+      const message = err?.message || "ثبت سریع مشتری انجام نشد.";
 
       setQuickErrors({
         name: "",
@@ -365,7 +365,7 @@ export default function ContactsListPage() {
 
     startCall(number, getFullName(contact) || number);
 
-    toast.success(`در حال شروع تماس با ${getFullName(contact) || number}`);
+    toast.success(`در حال تماس با ${getFullName(contact) || number}`);
   };
 
   return (
@@ -379,7 +379,7 @@ export default function ContactsListPage() {
               </h1>
 
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                نمایش مشتریان
+                مدیریت و مشاهده مشتریان
               </p>
             </div>
 
@@ -388,7 +388,7 @@ export default function ContactsListPage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3b82f6] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:bg-[#2563eb]"
             >
               <Plus size={17} />
-              افزودن کامل مشتری
+              افزودن مشتری
             </Link>
           </div>
         </section>
@@ -398,7 +398,7 @@ export default function ContactsListPage() {
             <Zap size={18} className="text-[#3b82f6]" />
 
             <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-              افزودن سریع مشتری
+              ثبت سریع مشتری
             </h2>
           </div>
 
@@ -449,7 +449,7 @@ export default function ContactsListPage() {
               ) : (
                 <Plus size={17} />
               )}
-              ثبت سریع
+              ثبت
             </button>
           </form>
 
@@ -493,7 +493,7 @@ export default function ContactsListPage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#1e1e1e]/50 dark:bg-[#111] dark:text-gray-300 dark:hover:bg-[#151515]"
             >
               <RefreshCw size={17} />
-              پاکسازی
+              پاک کردن
             </button>
           </div>
         </section>

@@ -132,7 +132,7 @@ export default function ContactEditPage() {
       setGeneralError("");
 
       if (!contactId || Number.isNaN(contactId)) {
-        const message = "شناسه مخاطب معتبر نیست.";
+        const message = "شناسه مشتری معتبر نیست.";
 
         setGeneralError(message);
         toast.error(message);
@@ -159,7 +159,7 @@ export default function ContactEditPage() {
           description: contact.description || "",
         });
       } catch (err: any) {
-        const message = err?.message || "دریافت اطلاعات مخاطب انجام نشد.";
+        const message = err?.message || "دریافت اطلاعات مشتری انجام نشد.";
 
         setGeneralError(message);
         toast.error(message);
@@ -204,10 +204,10 @@ export default function ContactEditPage() {
     try {
       await contactsApi.update(contactId, payload);
 
-      toast.success("اطلاعات مخاطب با موفقیت بروزرسانی شد.");
+      toast.success("اطلاعات مشتری با موفقیت ذخیره شد.");
       navigate("/contacts", { replace: true });
     } catch (err: any) {
-      const message = err?.message || "ویرایش مخاطب انجام نشد.";
+      const message = err?.message || "ویرایش مشتری انجام نشد.";
 
       setGeneralError(message);
       toast.error(message);
@@ -230,11 +230,11 @@ export default function ContactEditPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-base font-bold text-gray-900 dark:text-white">
-              ویرایش مخاطب
+              ویرایش مشتری
             </h1>
 
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              اطلاعات مخاطب را ویرایش و ذخیره کنید.
+              اطلاعات مشتری را ویرایش و ذخیره کنید.
             </p>
           </div>
 
@@ -352,7 +352,7 @@ export default function ContactEditPage() {
             label="آدرس"
             value={form.address}
             onChange={(e) => updateField("address", e.target.value)}
-            placeholder="آدرس مخاطب"
+            placeholder="آدرس"
             error={errors.address}
             containerClassName="md:col-span-2"
           />

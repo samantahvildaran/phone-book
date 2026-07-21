@@ -15,7 +15,7 @@ export default function DashboardLayout() {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <header className="flex h-16 shrink-0 items-center border-b border-gray-200 bg-white/80 backdrop-blur-xl dark:border-[#1e1e1e]/50 dark:bg-[#0f0f0f]/80">
             <Header
-              title="دفترچه تلفن"
+              title="سامانه مشتریان"
               onMenuToggle={() => setSidebarOpen((prev) => !prev)}
             />
           </header>
