@@ -24,6 +24,7 @@ import ConfirmDialog from "../components/ui/ConfirmDialog";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
 import { useToast } from "../components/ui/ToastProvider";
+import { useCall } from "../components/calls/CallProvider";
 
 function getFullName(contact: Contact) {
   if (contact.full_name?.trim()) {
@@ -86,6 +87,7 @@ const emptyQuickErrors: QuickErrors = {
 
 export default function ContactsListPage() {
   const toast = useToast();
+  const { startCall } = useCall();
 
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [meta, setMeta] = useState<ContactsMeta | null>(null);
@@ -361,7 +363,7 @@ export default function ContactsListPage() {
       return;
     }
 
-    window.location.href = `tel:${number}`;
+    startCall(number, getFullName(contact) || number);
 
     toast.success(`در حال شروع تماس با ${getFullName(contact) || number}`);
   };

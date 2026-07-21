@@ -22,6 +22,7 @@ import {
   type Contact,
   type DashboardStats,
 } from "../lib/api-client";
+import { useCall } from "../components/calls/CallProvider";
 import TextInput from "../components/ui/TextInput";
 import { useToast } from "../components/ui/ToastProvider";
 
@@ -129,6 +130,7 @@ function isEditableTarget(target: EventTarget | null) {
 }
 
 function DialPad() {
+  const { startCall } = useCall();
   const [number, setNumber] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const timeoutRef = useRef<number | null>(null);
@@ -176,7 +178,7 @@ function DialPad() {
   const handleCall = () => {
     setPressedAnimation("call");
     if (!number) return;
-    window.location.href = `tel:${normalizePhone(number)}`;
+    startCall(normalizePhone(number));
   };
 
   useEffect(() => {
@@ -674,6 +676,7 @@ function IncomingCallCard({
 
 export default function DashboardPage() {
   const toast = useToast();
+  const { startCall } = useCall();
 
   const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [loading, setLoading] = useState(true);
@@ -684,13 +687,7 @@ export default function DashboardPage() {
   const [contactsSearch, setContactsSearch] = useState("");
   const [contactsServerSearch, setContactsServerSearch] = useState("");
 
-  const [incomingCall, setIncomingCall] = useState<IncomingCall>({
-    phone: "0912 345 6789",
-    customerName: "آقای محمدی",
-    customerType: "مشتری ویژه",
-    address: "تهران، خیابان ولیعصر، پلاک ۱۰، واحد ۴",
-    status: "ringing",
-  });
+  const [incomingCall, setIncomingCall] = useState<IncomingCall>(null);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -769,7 +766,7 @@ export default function DashboardPage() {
       return;
     }
 
-    window.location.href = `tel:${number}`;
+    startCall(number, getFullName(contact) || number);
     toast.success(`در حال شروع تماس با ${getFullName(contact) || number}`);
   };
 

@@ -13,13 +13,10 @@ import {
   BriefcaseBusiness,
   Wrench,
   ClipboardList,
-  MessageSquare,
-  Send,
   CalendarCheck,
   CalendarRange,
   CalendarDays,
   CirclePlus,
-  Cog,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useUser } from "../../hooks/useUser";
@@ -158,29 +155,6 @@ const allCategories: Category[] = [
         href: "/service-requests/month",
         icon: CalendarDays,
         menuId: "service-requests",
-        matchMode: "exact",
-      },
-    ],
-  },
-  {
-    id: "sms",
-    label: "پیامک",
-    icon: MessageSquare,
-    menuId: "sms",
-    routeMatcher: (pathname) => pathname.startsWith("/sms"),
-    items: [
-      {
-        label: "گزارش پیامک‌ها",
-        href: "/sms",
-        icon: Send,
-        menuId: "sms",
-        matchMode: "exact",
-      },
-      {
-        label: "تنظیمات پیامک",
-        href: "/sms/settings",
-        icon: Cog,
-        menuId: "sms",
         matchMode: "exact",
       },
     ],

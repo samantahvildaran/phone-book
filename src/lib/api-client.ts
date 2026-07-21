@@ -401,7 +401,24 @@ export type ContactPayload = {
 
 export type QuickContactPayload = {
   first_name: string;
+  last_name?: string;
   mobile: string;
+};
+
+export type IncomingCallData = {
+  number: string;
+  unique_id?: string | null;
+  extension?: string | null;
+  channel?: string | null;
+  status: "ringing";
+  is_new: boolean;
+  customer: Contact | null;
+};
+
+export type IncomingCallResponse = {
+  success: boolean;
+  message: string;
+  data: IncomingCallData | null;
 };
 
 export type SendSmsPayload = {
@@ -560,6 +577,7 @@ export const contactsApi = {
       "/customers/quick-store",
       {
         first_name: payload.first_name.trim(),
+        last_name: payload.last_name?.trim() || "",
         mobile: payload.mobile.trim(),
       },
     );
@@ -578,6 +596,31 @@ export const contactsApi = {
 
   remove: async (id: number) => {
     const response = await apiClient.delete(`/customers/${id}`);
+    return response.data;
+  },
+};
+
+export const voipApi = {
+  incoming: async () => {
+    const response =
+      await apiClient.get<IncomingCallResponse>("/voip/incoming");
+    return response.data;
+  },
+
+  lookup: async (number: string) => {
+    const response = await apiClient.get<{
+      success: boolean;
+      data: { number: string; customer: Contact | null };
+    }>("/voip/lookup", { params: { number } });
+    return response.data;
+  },
+
+  call: async (payload: { to: string; from: string }) => {
+    const response = await apiClient.post<{
+      success: boolean;
+      message: string;
+      data: { to: string; from: string; status: "dialing" };
+    }>("/voip/call", payload);
     return response.data;
   },
 };

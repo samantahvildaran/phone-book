@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\ServiceRequestController;
 use App\Http\Controllers\Api\SmsController;
+use App\Http\Controllers\Api\VoipController;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,14 +33,22 @@ Route::middleware('auth:sanctum')->group(function () {
   Route::apiResource('services', ServiceController::class);
   Route::apiResource('service-requests', ServiceRequestController::class);
 
-  Route::prefix('sms')->group(function () {
-    Route::get('/logs', [SmsController::class, 'logs']);
-    Route::post('/send', [SmsController::class, 'send']);
-
-    Route::get('/settings', [SmsController::class, 'settings']);
-    Route::put('/settings', [SmsController::class, 'updateSettings']);
-
-    Route::post('/bulk-send', [SmsController::class, 'bulkSend']);
-    Route::get('/campaigns', [SmsController::class, 'campaigns']);
+  Route::prefix('voip')->group(function () {
+    Route::get('/incoming', [VoipController::class, 'incoming']);
+    Route::get('/lookup', [VoipController::class, 'lookup']);
+    Route::post('/call', [VoipController::class, 'call']);
   });
+
+  if (config('services.sms.enabled')) {
+    Route::prefix('sms')->group(function () {
+      Route::get('/logs', [SmsController::class, 'logs']);
+      Route::post('/send', [SmsController::class, 'send']);
+
+      Route::get('/settings', [SmsController::class, 'settings']);
+      Route::put('/settings', [SmsController::class, 'updateSettings']);
+
+      Route::post('/bulk-send', [SmsController::class, 'bulkSend']);
+      Route::get('/campaigns', [SmsController::class, 'campaigns']);
+    });
+  }
 });

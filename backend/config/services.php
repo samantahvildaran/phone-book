@@ -35,4 +35,20 @@ return [
         ],
     ],
 
+    'asterisk' => [
+        'host' => env('ASTERISK_HOST', '46.100.250.193'),
+        'ami_port' => (int) env('ASTERISK_AMI_PORT', 5038),
+        'ami_username' => env('ASTERISK_AMI_USERNAME'),
+        'ami_secret' => env('ASTERISK_AMI_SECRET'),
+        'incoming_extension' => env('ASTERISK_INCOMING_EXTENSION', '300'),
+        'incoming_channel_prefix' => env('ASTERISK_INCOMING_CHANNEL_PREFIX', 'SIP/gs2'),
+        'call_url' => env('ASTERISK_CALL_URL', 'https://46.100.250.193/callpb.php'),
+        'verify_tls' => (bool) env('ASTERISK_VERIFY_TLS', false),
+        'timeout' => (int) env('ASTERISK_TIMEOUT', 4),
+    ],
+
+    'sms' => [
+        'enabled' => (bool) env('SMS_ENABLED', false),
+    ],
+
 ];

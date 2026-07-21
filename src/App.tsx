@@ -18,8 +18,6 @@ import ServiceEditPage from "./pages/ServiceEditPage";
 import TodayServicesPage from "./pages/TodayServicesPage";
 import WeekServicesPage from "./pages/WeekServicesPage";
 import MonthServicesPage from "./pages/MonthServicesPage";
-import SmsLogsPage from "./pages/SmsLogsPage";
-import SmsSettingsPage from "./pages/SmsSettingsPage";
 
 export default function App() {
   return (
@@ -48,8 +46,6 @@ export default function App() {
             path="/service-requests/month"
             element={<MonthServicesPage />}
           />
-          <Route path="/sms/settings" element={<SmsSettingsPage />} />
-          <Route path="/sms" element={<SmsLogsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/permissions" element={<PermissionsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
