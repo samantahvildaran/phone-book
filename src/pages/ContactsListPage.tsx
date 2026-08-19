@@ -34,36 +34,6 @@ function getFullName(contact: Contact) {
   return [contact.first_name, contact.last_name].filter(Boolean).join(" ");
 }
 
-function getCustomerTypeLabel(type?: string | null) {
-  switch (type) {
-    case "gold":
-      return "طلایی";
-    case "silver":
-      return "نقره‌ای";
-    case "bronze":
-      return "برنزی";
-    case "blacklist":
-      return "لیست سیاه";
-    default:
-      return "-";
-  }
-}
-
-function getCustomerTypeClass(type?: string | null) {
-  switch (type) {
-    case "gold":
-      return "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400";
-    case "silver":
-      return "bg-gray-500/10 text-gray-600 dark:text-gray-300";
-    case "bronze":
-      return "bg-orange-500/10 text-orange-600 dark:text-orange-400";
-    case "blacklist":
-      return "bg-red-500/10 text-red-600 dark:text-red-400";
-    default:
-      return "bg-gray-500/10 text-gray-500";
-  }
-}
-
 function isValidMobile(value: string) {
   return /^09[0-9]{9}$/.test(value);
 }
@@ -521,7 +491,7 @@ export default function ContactsListPage() {
                     <th className="px-4 py-3 font-semibold">تلفن</th>
                     <th className="px-4 py-3 font-semibold">شرکت</th>
                     <th className="px-4 py-3 font-semibold">نوع آشنایی</th>
-                    <th className="px-4 py-3 font-semibold">نوع مشتری</th>
+                    <th className="px-4 py-3 font-semibold">نوع خدمات</th>
                     <th className="px-4 py-3 font-semibold">عملیات</th>
                   </tr>
                 </thead>
@@ -556,14 +526,8 @@ export default function ContactsListPage() {
                         {contact.acquaintance_type || "-"}
                       </td>
 
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getCustomerTypeClass(
-                            contact.customer_type,
-                          )}`}
-                        >
-                          {getCustomerTypeLabel(contact.customer_type)}
-                        </span>
+                      <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                        {contact.service?.name || "-"}
                       </td>
 
                       <td className="px-4 py-3">

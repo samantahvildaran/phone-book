@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\SmsController;
 use App\Http\Controllers\Api\VoipController;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\CallHistoryController;
 
 Route::prefix('auth')->group(function () {
   Route::post('/login', [AuthController::class, 'login']);
@@ -20,7 +21,10 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
   Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
-
+  Route::prefix('calls')->group(function () {
+    Route::get('/history', [CallHistoryController::class, 'index']);
+    Route::get('/stats', [CallHistoryController::class, 'stats']);
+  });
   Route::prefix('customers')->group(function () {
     Route::get('/', [CustomerController::class, 'index']);
     Route::post('/', [CustomerController::class, 'store']);

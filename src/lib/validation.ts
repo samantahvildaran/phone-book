@@ -36,11 +36,13 @@ export function minLength(min: number, message?: string) {
   };
 }
 
-export function mobile(message = "شماره همراه معتبر نیست. مثال: 09120000000") {
+export function mobile(
+  message = "شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود.",
+) {
   return (value: any) => {
     if (!value) return null;
 
-    return /^09\d{9}$/.test(String(value).trim()) ? null : message;
+    return /^9\d{0,19}$/.test(String(value).trim()) ? null : message;
   };
 }
 

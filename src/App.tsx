@@ -18,6 +18,7 @@ import ServiceEditPage from "./pages/ServiceEditPage";
 import TodayServicesPage from "./pages/TodayServicesPage";
 import WeekServicesPage from "./pages/WeekServicesPage";
 import MonthServicesPage from "./pages/MonthServicesPage";
+import CallReportsPage from "./pages/CallReportsPage";
 
 export default function App() {
   return (
@@ -26,10 +27,21 @@ export default function App() {
         <Route path="/auth/login" element={<LoginPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
       </Route>
-
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route
+            path="/calls/today"
+            element={<CallReportsPage period="today" />}
+          />
+          <Route
+            path="/calls/yesterday"
+            element={<CallReportsPage period="yesterday" />}
+          />
+          <Route
+            path="/calls/week"
+            element={<CallReportsPage period="week" />}
+          />
           <Route path="/services" element={<ServicesListPage />} />
           <Route path="/services/new" element={<ServiceCreatePage />} />
           <Route path="/services/:id/edit" element={<ServiceEditPage />} />
@@ -51,7 +63,6 @@ export default function App() {
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
-
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

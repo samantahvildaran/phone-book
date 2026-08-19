@@ -20,7 +20,9 @@ class Customer extends Model
     'address',
     'birth_date',
     'first_purchase_date',
+    'first_service_date',
     'customer_type',
+    'service_id',
     'description',
     'created_by',
   ];
@@ -30,6 +32,7 @@ class Customer extends Model
     return [
       'birth_date' => 'date',
       'first_purchase_date' => 'date',
+      'first_service_date' => 'date',
     ];
   }
 
@@ -41,6 +44,11 @@ class Customer extends Model
   public function creator()
   {
     return $this->belongsTo(User::class, 'created_by');
+  }
+
+  public function service()
+  {
+    return $this->belongsTo(Service::class);
   }
 
   public function purchases()

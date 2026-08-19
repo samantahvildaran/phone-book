@@ -17,9 +17,50 @@ class VoipController extends Controller
     public function incoming(AsteriskService $asterisk): JsonResponse
     {
         try {
-            $call = $asterisk->pollIncomingCall();
+            // از cache بخون (از listener دائمی پر میشه)
+            $cachedCalls = Cache::get('voip-incoming:all', []);
+
+            // اگه cache خالی بود، polling قدیمی رو تست کن (fallback)
+            if (empty($cachedCalls)) {
+                $call = $asterisk->pollIncomingCall();
+                if ($call) {
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'تماس ورودی دریافت شد.',
+                        'data' => [
+                            ...$call,
+                            'is_new' => true,
+                            'customer' => $asterisk->findCustomer($call['number'])
+                                ? new CustomerResource($asterisk->findCustomer($call['number']))
+                                : null,
+                        ],
+                    ]);
+                }
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'تماس ورودی وجود ندارد.',
+                    'data' => null,
+                ]);
+            }
+
+            // از cache بخون
+            $call = array_shift($cachedCalls);
+            Cache::put('voip-incoming:all', $cachedCalls, now()->addSeconds(30));
+
+            $customer = $asterisk->findCustomer($call['number']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'تماس ورودی دریافت شد.',
+                'data' => [
+                    ...$call,
+                    'is_new' => true,
+                    'customer' => $customer ? new CustomerResource($customer) : null,
+                ],
+            ]);
         } catch (Throwable $exception) {
-            Log::warning('Asterisk AMI polling failed', ['message' => $exception->getMessage()]);
+            Log::warning('Asterisk incoming call check failed', ['message' => $exception->getMessage()]);
 
             return response()->json([
                 'success' => false,
@@ -27,28 +68,6 @@ class VoipController extends Controller
                 'data' => null,
             ], 503);
         }
-
-        if (! $call) {
-            return response()->json([
-                'success' => true,
-                'message' => 'تماس ورودی وجود ندارد.',
-                'data' => null,
-            ]);
-        }
-
-        $deduplicationKey = 'voip-incoming:'.($call['unique_id'] ?: $call['number']);
-        $isNew = Cache::add($deduplicationKey, true, now()->addSeconds(20));
-        $customer = $asterisk->findCustomer($call['number']);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'تماس ورودی دریافت شد.',
-            'data' => [
-                ...$call,
-                'is_new' => $isNew,
-                'customer' => $customer ? new CustomerResource($customer) : null,
-            ],
-        ]);
     }
 
     public function lookup(VoipLookupRequest $request, AsteriskService $asterisk): JsonResponse

@@ -3,8 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Loader2, Save } from "lucide-react";
 import {
   contactsApi,
+  servicesApi,
   type ContactPayload,
-  type CustomerType,
 } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
@@ -32,7 +32,8 @@ type ContactFormState = {
   address: string;
   birth_date: string;
   first_purchase_date: string;
-  customer_type: CustomerType;
+  first_service_date: string;
+  service_id: string;
   description: string;
 };
 
@@ -47,28 +48,10 @@ const initialForm: ContactFormState = {
   address: "",
   birth_date: "",
   first_purchase_date: "",
-  customer_type: "bronze",
+  first_service_date: "",
+  service_id: "",
   description: "",
 };
-
-const customerTypeOptions: DropdownOption[] = [
-  {
-    label: "برنزی",
-    value: "bronze",
-  },
-  {
-    label: "نقره‌ای",
-    value: "silver",
-  },
-  {
-    label: "طلایی",
-    value: "gold",
-  },
-  {
-    label: "لیست سیاه",
-    value: "blacklist",
-  },
-];
 
 export default function ContactEditPage() {
   const navigate = useNavigate();
@@ -82,6 +65,7 @@ export default function ContactEditPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
+  const [serviceOptions, setServiceOptions] = useState<DropdownOption[]>([]);
 
   const updateField = <K extends keyof ContactFormState>(
     key: K,
@@ -111,7 +95,7 @@ export default function ContactEditPage() {
       ],
       mobile: [
         required("شماره همراه الزامی است."),
-        mobile("شماره همراه معتبر نیست. مثال: 09120000000"),
+        mobile("شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود."),
       ],
       phone: [maxLength(20, "شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.")],
       email: [
@@ -122,7 +106,7 @@ export default function ContactEditPage() {
       acquaintance_type: [
         maxLength(255, "نوع آشنایی نباید بیشتر از ۲۵۵ کاراکتر باشد."),
       ],
-      customer_type: [required("نوع مشتری الزامی است.")],
+      service_id: [required("نوع خدمات الزامی است.")],
     });
   };
 
@@ -141,8 +125,19 @@ export default function ContactEditPage() {
       }
 
       try {
-        const response = await contactsApi.show(contactId);
+        const [response, servicesResponse] = await Promise.all([
+          contactsApi.show(contactId),
+          servicesApi.list({ limit: 100 }),
+        ]);
         const contact = response.data.customer;
+
+        setServiceOptions(
+          servicesResponse.data.map((item) => ({
+            label: item.name,
+            value: String(item.id),
+            disabled: !item.is_active && item.id !== contact.service_id,
+          })),
+        );
 
         setForm({
           first_name: contact.first_name || "",
@@ -155,7 +150,8 @@ export default function ContactEditPage() {
           address: contact.address || "",
           birth_date: contact.birth_date || "",
           first_purchase_date: contact.first_purchase_date || "",
-          customer_type: (contact.customer_type || "bronze") as CustomerType,
+          first_service_date: contact.first_service_date || "",
+          service_id: contact.service_id ? String(contact.service_id) : "",
           description: contact.description || "",
         });
       } catch (err: any) {
@@ -195,7 +191,8 @@ export default function ContactEditPage() {
       address: form.address.trim(),
       birth_date: form.birth_date,
       first_purchase_date: form.first_purchase_date,
-      customer_type: form.customer_type,
+      first_service_date: form.first_service_date,
+      service_id: Number(form.service_id),
       description: form.description.trim(),
     };
 
@@ -276,7 +273,7 @@ export default function ContactEditPage() {
             required
             value={form.mobile}
             onChange={(e) => updateField("mobile", e.target.value)}
-            placeholder="09xxxxxxxxx"
+            placeholder="9xxxxxxxxx"
             dir="ltr"
             className="text-left"
             error={errors.mobile}
@@ -319,13 +316,12 @@ export default function ContactEditPage() {
           />
 
           <Dropdown
-            label="نوع مشتری"
-            value={form.customer_type}
-            options={customerTypeOptions}
-            onChange={(value) =>
-              updateField("customer_type", value as CustomerType)
-            }
-            error={errors.customer_type}
+            label="نوع خدمات"
+            value={form.service_id}
+            options={serviceOptions}
+            onChange={(value) => updateField("service_id", value)}
+            error={errors.service_id}
+            searchable
           />
 
           <JalaliDatePicker
@@ -339,13 +335,13 @@ export default function ContactEditPage() {
           />
 
           <JalaliDatePicker
-            label="تاریخ اولین خرید"
-            value={form.first_purchase_date}
+            label="تاریخ اولین خدمات"
+            value={form.first_service_date}
             onChange={(gregorianValue) =>
-              updateField("first_purchase_date", gregorianValue)
+              updateField("first_service_date", gregorianValue)
             }
-            placeholder="انتخاب تاریخ اولین خرید"
-            error={errors.first_purchase_date}
+            placeholder="انتخاب تاریخ اولین خدمات"
+            error={errors.first_service_date}
           />
 
           <TextInput

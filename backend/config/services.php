@@ -2,18 +2,6 @@
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
-
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
@@ -36,16 +24,18 @@ return [
     ],
 
     'asterisk' => [
-        'host' => env('ASTERISK_HOST', '46.100.250.193'),
+        'host' => env('ASTERISK_HOST', '127.0.0.1'),
         'ami_port' => (int) env('ASTERISK_AMI_PORT', 5038),
         'ami_username' => env('ASTERISK_AMI_USERNAME'),
         'ami_secret' => env('ASTERISK_AMI_SECRET'),
-        'incoming_extension' => env('ASTERISK_INCOMING_EXTENSION', '300'),
-        'incoming_channel_prefix' => env('ASTERISK_INCOMING_CHANNEL_PREFIX', 'SIP/gs2'),
+        'incoming_extension' => env('ASTERISK_INCOMING_EXTENSION', ''),
+        'incoming_channel_prefix' => env('ASTERISK_INCOMING_CHANNEL_PREFIX', 'SIP/GS'),
         'outbound_mode' => env('ASTERISK_OUTBOUND_MODE', 'ami'),
         'context' => env('ASTERISK_CONTEXT', 'from-internal'),
-        'channel_template' => env('ASTERISK_CHANNEL_TEMPLATE', 'Local/{ext}@from-internal'),
+        'channel_template' => env('ASTERISK_CHANNEL_TEMPLATE', 'SIP/{ext}'),
+        'trunk' => env('ASTERISK_TRUNK', 'SIP/GS1'),
         'originate_timeout' => (int) env('ASTERISK_ORIGINATE_TIMEOUT', 30),
+        'outbound_prefix' => env('ASTERISK_OUTBOUND_PREFIX', '9'),
         'call_url' => env('ASTERISK_CALL_URL', ''),
         'verify_tls' => (bool) env('ASTERISK_VERIFY_TLS', false),
         'timeout' => (int) env('ASTERISK_TIMEOUT', 4),

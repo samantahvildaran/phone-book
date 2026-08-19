@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Save } from "lucide-react";
 import {
   contactsApi,
+  servicesApi,
   type ContactPayload,
-  type CustomerType,
 } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
@@ -32,7 +32,8 @@ type ContactFormState = {
   address: string;
   birth_date: string;
   first_purchase_date: string;
-  customer_type: CustomerType;
+  first_service_date: string;
+  service_id: string;
   description: string;
 };
 
@@ -47,28 +48,10 @@ const initialForm: ContactFormState = {
   address: "",
   birth_date: "",
   first_purchase_date: "",
-  customer_type: "bronze",
+  first_service_date: "",
+  service_id: "",
   description: "",
 };
-
-const customerTypeOptions: DropdownOption[] = [
-  {
-    label: "برنزی",
-    value: "bronze",
-  },
-  {
-    label: "نقره‌ای",
-    value: "silver",
-  },
-  {
-    label: "طلایی",
-    value: "gold",
-  },
-  {
-    label: "لیست سیاه",
-    value: "blacklist",
-  },
-];
 
 export default function ContactCreatePage() {
   const navigate = useNavigate();
@@ -78,6 +61,23 @@ export default function ContactCreatePage() {
   const [errors, setErrors] = useState<ValidationErrors<ContactFormState>>({});
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
+  const [serviceOptions, setServiceOptions] = useState<DropdownOption[]>([]);
+
+  useEffect(() => {
+    servicesApi
+      .list({ limit: 100 })
+      .then((response) => {
+        setServiceOptions(
+          response.data
+            .filter((item) => item.is_active)
+            .map((item) => ({
+              label: item.name,
+              value: String(item.id),
+            })),
+        );
+      })
+      .catch(() => toast.error("دریافت لیست خدمات انجام نشد."));
+  }, [toast]);
 
   const updateField = <K extends keyof ContactFormState>(
     key: K,
@@ -107,7 +107,7 @@ export default function ContactCreatePage() {
       ],
       mobile: [
         required("شماره همراه الزامی است."),
-        mobile("شماره همراه معتبر نیست. مثال: 09120000000"),
+        mobile("شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود."),
       ],
       phone: [maxLength(20, "شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.")],
       email: [
@@ -118,7 +118,7 @@ export default function ContactCreatePage() {
       acquaintance_type: [
         maxLength(255, "نوع آشنایی نباید بیشتر از ۲۵۵ کاراکتر باشد."),
       ],
-      customer_type: [required("نوع مشتری الزامی است.")],
+      service_id: [required("نوع خدمات الزامی است.")],
     });
   };
 
@@ -146,7 +146,8 @@ export default function ContactCreatePage() {
       address: form.address.trim(),
       birth_date: form.birth_date,
       first_purchase_date: form.first_purchase_date,
-      customer_type: form.customer_type,
+      first_service_date: form.first_service_date,
+      service_id: Number(form.service_id),
       description: form.description.trim(),
     };
 
@@ -206,7 +207,7 @@ export default function ContactCreatePage() {
             required
             value={form.mobile}
             onChange={(e) => updateField("mobile", e.target.value)}
-            placeholder="09xxxxxxxxx"
+            placeholder="9xxxxxxxxx"
             dir="ltr"
             className="text-left"
             error={errors.mobile}
@@ -249,13 +250,12 @@ export default function ContactCreatePage() {
           />
 
           <Dropdown
-            label="نوع مشتری"
-            value={form.customer_type}
-            options={customerTypeOptions}
-            onChange={(value) =>
-              updateField("customer_type", value as CustomerType)
-            }
-            error={errors.customer_type}
+            label="نوع خدمات"
+            value={form.service_id}
+            options={serviceOptions}
+            onChange={(value) => updateField("service_id", value)}
+            error={errors.service_id}
+            searchable
           />
 
           <JalaliDatePicker
@@ -269,13 +269,13 @@ export default function ContactCreatePage() {
           />
 
           <JalaliDatePicker
-            label="تاریخ اولین خرید"
-            value={form.first_purchase_date}
+            label="تاریخ اولین خدمات"
+            value={form.first_service_date}
             onChange={(gregorianValue) =>
-              updateField("first_purchase_date", gregorianValue)
+              updateField("first_service_date", gregorianValue)
             }
-            placeholder="انتخاب تاریخ اولین خرید"
-            error={errors.first_purchase_date}
+            placeholder="انتخاب تاریخ اولین خدمات"
+            error={errors.first_service_date}
           />
 
           <TextInput

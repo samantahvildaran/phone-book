@@ -59,12 +59,34 @@ const allCategories: Category[] = [
     label: "اصلی",
     icon: LayoutDashboard,
     menuId: "dashboard",
-    routeMatcher: (pathname) => pathname === "/",
+    routeMatcher: (pathname) =>
+      pathname === "/" || pathname.startsWith("/calls/"),
     items: [
       {
         label: "داشبورد",
         href: "/",
         icon: HomeIcon,
+        menuId: "dashboard",
+        matchMode: "exact",
+      },
+      {
+        label: "تماس‌های امروز",
+        href: "/calls/today",
+        icon: CalendarCheck,
+        menuId: "dashboard",
+        matchMode: "exact",
+      },
+      {
+        label: "تماس‌های دیروز",
+        href: "/calls/yesterday",
+        icon: CalendarDays,
+        menuId: "dashboard",
+        matchMode: "exact",
+      },
+      {
+        label: "تماس‌های هفته",
+        href: "/calls/week",
+        icon: CalendarRange,
         menuId: "dashboard",
         matchMode: "exact",
       },

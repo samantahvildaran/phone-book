@@ -7,7 +7,6 @@ import {
   PhoneCall,
   PhoneOff,
   Users,
-  Wrench,
   Loader2,
   RefreshCw,
   Delete,
@@ -58,11 +57,17 @@ function StatCard({
 }
 
 const initialStats: DashboardStats = {
-  total_calls: 0,
-  failed_calls: 0,
+  today_calls: 0,
+  today_answered: 0,
+  today_missed: 0,
+  today_inbound: 0,
+  today_outbound: 0,
+  total_customers: 0,
   today_new_customers: 0,
   today_services: 0,
+  pending_services: 0,
   chart: [],
+  recent_calls: [],
 };
 
 type IncomingCall = {
@@ -836,30 +841,31 @@ export default function DashboardPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          title="تعداد کل تماس"
-          value={loading ? "..." : stats.total_calls}
+          title="تماس‌های امروز"
+          value={loading ? "..." : stats.today_calls}
           icon={<PhoneCall className="h-5 w-5 text-white" />}
           colorClass="bg-emerald-600"
         />
-
         <StatCard
-          title="تعداد تماس ناموفق"
-          value={loading ? "..." : stats.failed_calls}
+          title="پاسخ داده شده"
+          value={loading ? "..." : stats.today_answered}
+          icon={<PhoneCall className="h-5 w-5 text-white" />}
+          colorClass="bg-blue-600"
+        />
+        <StatCard
+          title="تماس از دست رفته"
+          value={loading ? "..." : stats.today_missed}
           icon={<PhoneOff className="h-5 w-5 text-white" />}
           colorClass="bg-red-600"
         />
-
         <StatCard
-          title="مشتریان جدید امروز"
-          value={loading ? "..." : stats.today_new_customers}
+          title="ورودی / خروجی"
+          value={
+            loading
+              ? "..."
+              : `${stats.today_inbound ?? 0} / ${stats.today_outbound ?? 0}`
+          }
           icon={<Users className="h-5 w-5 text-white" />}
-          colorClass="bg-blue-600"
-        />
-
-        <StatCard
-          title="خدمات امروز"
-          value={loading ? "..." : stats.today_services}
-          icon={<Wrench className="h-5 w-5 text-white" />}
           colorClass="bg-violet-600"
         />
       </section>

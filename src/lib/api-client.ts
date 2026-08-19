@@ -220,7 +220,10 @@ export type Contact = {
   address: string | null;
   birth_date: string | null;
   first_purchase_date: string | null;
+  first_service_date: string | null;
   customer_type: CustomerType | null;
+  service_id: number | null;
+  service?: { id: number; name: string } | null;
   description: string | null;
   created_by: number | null;
   creator?: {
@@ -395,7 +398,9 @@ export type ContactPayload = {
   address?: string;
   birth_date?: string;
   first_purchase_date?: string;
+  first_service_date?: string;
   customer_type?: CustomerType;
+  service_id?: number;
   description?: string;
 };
 
@@ -429,16 +434,37 @@ export type SendSmsPayload = {
 
 export type DashboardChartItem = {
   label: string;
-  total_calls: number;
-  failed_calls: number;
+  date: string;
+  total: number;
+  answered: number;
+  missed: number;
+  inbound: number;
+  outbound: number;
 };
 
 export type DashboardStats = {
-  total_calls: number;
-  failed_calls: number;
+  today_calls: number;
+  today_answered: number;
+  today_missed: number;
+  today_inbound: number;
+  today_outbound: number;
+  total_customers: number;
   today_new_customers: number;
   today_services: number;
+  pending_services: number;
   chart: DashboardChartItem[];
+  recent_calls: Array<{
+    id: string;
+    calldate: string;
+    type: "inbound" | "outbound";
+    number: string;
+    extension: string | null;
+    duration: number;
+    billsec: number;
+    disposition: string;
+    disposition_fa: string;
+    customer_name: string | null;
+  }>;
 };
 
 export type DashboardStatsResponse = {
@@ -446,6 +472,7 @@ export type DashboardStatsResponse = {
   message?: string;
   data: DashboardStats;
 };
+
 
 function cleanServicePayload(payload: ServicePayload) {
   return {
@@ -498,7 +525,7 @@ export const servicesApi = {
 };
 
 function cleanContactPayload(payload: ContactPayload) {
-  const cleanPayload: Record<string, string> = {
+  const cleanPayload: Record<string, string | number> = {
     first_name: payload.first_name.trim(),
     last_name: payload.last_name?.trim() || "",
     mobile: payload.mobile.trim(),
@@ -517,6 +544,14 @@ function cleanContactPayload(payload: ContactPayload) {
 
   if (payload.first_purchase_date?.trim()) {
     cleanPayload.first_purchase_date = payload.first_purchase_date.trim();
+  }
+
+  if (payload.first_service_date?.trim()) {
+    cleanPayload.first_service_date = payload.first_service_date.trim();
+  }
+
+  if (payload.service_id) {
+    cleanPayload.service_id = payload.service_id;
   }
 
   return cleanPayload;
@@ -692,6 +727,95 @@ export const dashboardApi = {
   stats: async () => {
     const response =
       await apiClient.get<DashboardStatsResponse>("/dashboard/stats");
+    return response.data;
+  },
+};
+
+export type CallHistoryItem = {
+  id: string;
+  calldate: string;
+  type: "inbound" | "outbound";
+  number: string;
+  extension: string | null;
+  duration: number;
+  billsec: number;
+  disposition: string;
+  disposition_fa: string;
+  channel: string | null;
+  dstchannel: string | null;
+  customer: {
+    id: number;
+    full_name: string;
+    mobile: string;
+    customer_type: CustomerType | null;
+  } | null;
+};
+
+export type CallHistoryStats = {
+  total: number;
+  answered: number;
+  missed: number;
+  inbound: number;
+  outbound: number;
+};
+
+export type CallHistoryPeriod = "today" | "yesterday" | "week" | "month";
+
+export type CallHistoryParams = {
+  period?: CallHistoryPeriod;
+  type?: "inbound" | "outbound";
+  disposition?: "ANSWERED" | "NO ANSWER" | "BUSY" | "FAILED";
+  search?: string;
+  page?: number;
+  limit?: number;
+};
+
+export type CallHistoryResponse = {
+  success: boolean;
+  message: string;
+  data: CallHistoryItem[];
+  stats: CallHistoryStats;
+  meta: {
+    currentPage: number;
+    lastPage: number;
+    perPage: number;
+    total: number;
+  };
+};
+
+export const callsApi = {
+  history: async (
+    params: CallHistoryParams = {},
+  ): Promise<CallHistoryResponse> => {
+    const response = await apiClient.get<CallHistoryResponse>(
+      "/calls/history",
+      {
+        params: {
+          period: params.period || undefined,
+          type: params.type || undefined,
+          disposition: params.disposition || undefined,
+          search: params.search || undefined,
+          page: params.page || undefined,
+          limit: params.limit || 30,
+        },
+      },
+    );
+    return response.data;
+  },
+  stats: async (days: number = 7) => {
+    const response = await apiClient.get<{
+      success: boolean;
+      message: string;
+      data: {
+        total_calls: number;
+        answered_calls: number;
+        missed_calls: number;
+        inbound_calls: number;
+        outbound_calls: number;
+        answer_rate: number;
+        chart: DashboardChartItem[];
+      };
+    }>("/calls/stats", { params: { days } });
     return response.data;
   },
 };

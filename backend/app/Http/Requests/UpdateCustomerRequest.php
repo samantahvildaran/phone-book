@@ -55,6 +55,10 @@ class UpdateCustomerRequest extends FormRequest
                 ? $this->input('first_purchase_date')
                 : null,
 
+            'first_service_date' => $this->filled('first_service_date')
+                ? $this->input('first_service_date')
+                : null,
+
             'customer_type' => $this->filled('customer_type')
                 ? $this->input('customer_type')
                 : 'bronze',
@@ -79,6 +83,7 @@ class UpdateCustomerRequest extends FormRequest
                 'required',
                 'string',
                 'max:20',
+                'regex:/^9\d{0,19}$/',
                 Rule::unique('customers', 'mobile')->ignore($customerId),
             ],
             'phone' => ['nullable', 'string', 'max:20'],
@@ -86,6 +91,8 @@ class UpdateCustomerRequest extends FormRequest
             'address' => ['nullable', 'string'],
             'birth_date' => ['nullable', 'date'],
             'first_purchase_date' => ['nullable', 'date'],
+            'first_service_date' => ['nullable', 'date'],
+            'service_id' => ['required', 'integer', 'exists:services,id'],
             'customer_type' => ['nullable', Rule::in(['gold', 'silver', 'bronze', 'blacklist'])],
             'description' => ['nullable', 'string'],
         ];
@@ -110,6 +117,7 @@ class UpdateCustomerRequest extends FormRequest
             'mobile.required' => 'شماره همراه الزامی است.',
             'mobile.string' => 'شماره همراه باید متنی باشد.',
             'mobile.max' => 'شماره همراه نباید بیشتر از ۲۰ کاراکتر باشد.',
+            'mobile.regex' => 'شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود.',
             'mobile.unique' => 'این شماره همراه قبلاً ثبت شده است.',
 
             'phone.string' => 'شماره تلفن باید متنی باشد.',
@@ -122,6 +130,9 @@ class UpdateCustomerRequest extends FormRequest
 
             'birth_date.date' => 'تاریخ تولد معتبر نیست.',
             'first_purchase_date.date' => 'تاریخ اولین خرید معتبر نیست.',
+            'first_service_date.date' => 'تاریخ اولین خدمات معتبر نیست.',
+            'service_id.required' => 'انتخاب نوع خدمات الزامی است.',
+            'service_id.exists' => 'خدمت انتخاب‌شده معتبر نیست.',
 
             'customer_type.in' => 'نوع مشتری معتبر نیست.',
 

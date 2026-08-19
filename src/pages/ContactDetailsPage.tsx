@@ -24,21 +24,6 @@ import {
 } from "../lib/api-client";
 import { useToast } from "../components/ui/ToastProvider";
 
-function getCustomerTypeLabel(type?: string | null) {
-  switch (type) {
-    case "gold":
-      return "طلایی";
-    case "silver":
-      return "نقره‌ای";
-    case "bronze":
-      return "برنزی";
-    case "blacklist":
-      return "لیست سیاه";
-    default:
-      return "-";
-  }
-}
-
 function toPersianDigits(value: string | number) {
   return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 }
@@ -276,8 +261,8 @@ export default function ContactDetailsPage() {
           <InfoItem label="طریقه آشنایی" value={customer.acquaintance_type} />
 
           <InfoItem
-            label="نوع مشتری"
-            value={getCustomerTypeLabel(customer.customer_type)}
+            label="نوع خدمات"
+            value={customer.service?.name || "-"}
           />
 
           <InfoItem
@@ -287,8 +272,8 @@ export default function ContactDetailsPage() {
           />
 
           <InfoItem
-            label="تاریخ اولین خرید"
-            value={formatJalaliDate(customer.first_purchase_date)}
+            label="تاریخ اولین خدمات"
+            value={formatJalaliDate(customer.first_service_date)}
             icon={<CalendarDays size={15} />}
           />
 

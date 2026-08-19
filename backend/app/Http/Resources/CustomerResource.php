@@ -27,8 +27,14 @@ class CustomerResource extends JsonResource
 
             'birth_date' => $this->birth_date?->format('Y-m-d'),
             'first_purchase_date' => $this->first_purchase_date?->format('Y-m-d'),
+            'first_service_date' => $this->first_service_date?->format('Y-m-d'),
 
             'customer_type' => $this->customer_type,
+            'service_id' => $this->service_id,
+            'service' => $this->whenLoaded('service', fn () => $this->service ? [
+                'id' => $this->service->id,
+                'name' => $this->service->name,
+            ] : null),
             'description' => $this->description,
 
             'created_by' => $this->created_by,

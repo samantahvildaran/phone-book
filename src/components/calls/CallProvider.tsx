@@ -110,7 +110,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
     };
 
     void poll();
-    const timer = window.setInterval(poll, 2500);
+    const timer = window.setInterval(poll, 1000);
     return () => {
       stopped = true;
       window.clearInterval(timer);

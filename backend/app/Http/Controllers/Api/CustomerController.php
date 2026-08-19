@@ -21,7 +21,7 @@ class CustomerController extends Controller
         $limit = $limit > 0 ? min($limit, 100) : 30;
 
         $query = Customer::query()
-            ->with('creator:id,name,username')
+            ->with(['creator:id,name,username', 'service:id,name'])
             ->latest('id');
 
         if ($search !== '') {
@@ -96,12 +96,14 @@ class CustomerController extends Controller
             'address' => $validated['address'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'first_purchase_date' => $validated['first_purchase_date'] ?? null,
+            'first_service_date' => $validated['first_service_date'] ?? null,
             'customer_type' => $validated['customer_type'] ?? 'bronze',
+            'service_id' => $validated['service_id'] ?? null,
             'description' => $validated['description'] ?? null,
             'created_by' => $request->user()?->id,
         ]);
 
-        $customer->load('creator:id,name,username');
+        $customer->load(['creator:id,name,username', 'service:id,name']);
 
         return response()->json([
             'success' => true,
@@ -112,7 +114,7 @@ class CustomerController extends Controller
 
     public function show(Customer $customer): JsonResponse
     {
-        $customer->loadMissing('creator:id,name,username');
+        $customer->loadMissing(['creator:id,name,username', 'service:id,name']);
 
         $purchases = method_exists($customer, 'purchases')
             ? $customer->purchases()->latest('id')->get()
@@ -153,11 +155,13 @@ class CustomerController extends Controller
             'address' => $validated['address'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'first_purchase_date' => $validated['first_purchase_date'] ?? null,
+            'first_service_date' => $validated['first_service_date'] ?? null,
             'customer_type' => $validated['customer_type'] ?? 'bronze',
+            'service_id' => $validated['service_id'] ?? null,
             'description' => $validated['description'] ?? null,
         ]);
 
-        $customer->load('creator:id,name,username');
+        $customer->load(['creator:id,name,username', 'service:id,name']);
 
         return response()->json([
             'success' => true,
