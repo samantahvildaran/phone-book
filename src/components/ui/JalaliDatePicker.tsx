@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  X,
+} from "lucide-react";
 import {
   jalaaliMonthLength,
   toGregorian,
@@ -45,12 +53,21 @@ const MONTH_NAMES = [
   "اسفند",
 ];
 
+const MIN_YEAR = 1;
+const MAX_YEAR = 3177;
+
 function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
 function toPersianDigits(value: string | number) {
   return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
+}
+
+function toEnglishDigits(value: string) {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
 }
 
 function parseGregorian(value?: string) {
@@ -121,17 +138,22 @@ export default function JalaliDatePicker({
   const today = getTodayJalali();
 
   const [open, setOpen] = useState(false);
+  const [monthMenuOpen, setMonthMenuOpen] = useState(false);
   const [viewYear, setViewYear] = useState(
     selectedJalali?.jy || today.jy,
   );
   const [viewMonth, setViewMonth] = useState(
     selectedJalali?.jm || today.jm,
   );
+  const [yearInput, setYearInput] = useState(
+    String(selectedJalali?.jy || today.jy),
+  );
 
   useEffect(() => {
     if (selectedJalali) {
       setViewYear(selectedJalali.jy);
       setViewMonth(selectedJalali.jm);
+      setYearInput(String(selectedJalali.jy));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
@@ -142,6 +164,7 @@ export default function JalaliDatePicker({
 
       if (!wrapperRef.current.contains(event.target as Node)) {
         setOpen(false);
+        setMonthMenuOpen(false);
       }
     };
 
@@ -177,7 +200,11 @@ export default function JalaliDatePicker({
 
   const goPrevMonth = () => {
     if (viewMonth === 1) {
-      setViewYear((prev) => prev - 1);
+      setViewYear((prev) => {
+        const nextYear = Math.max(MIN_YEAR, prev - 1);
+        setYearInput(String(nextYear));
+        return nextYear;
+      });
       setViewMonth(12);
       return;
     }
@@ -187,7 +214,11 @@ export default function JalaliDatePicker({
 
   const goNextMonth = () => {
     if (viewMonth === 12) {
-      setViewYear((prev) => prev + 1);
+      setViewYear((prev) => {
+        const nextYear = Math.min(MAX_YEAR, prev + 1);
+        setYearInput(String(nextYear));
+        return nextYear;
+      });
       setViewMonth(1);
       return;
     }
@@ -195,18 +226,50 @@ export default function JalaliDatePicker({
     setViewMonth((prev) => prev + 1);
   };
 
-  const handleSelectDay = (day: number) => {
-    const gregorianValue = formatGregorian(viewYear, viewMonth, day);
-    const jalaliValue = formatJalali(viewYear, viewMonth, day);
+  const selectDate = (year: number, month: number, day: number) => {
+    const gregorianValue = formatGregorian(year, month, day);
+    const jalaliValue = formatJalali(year, month, day);
 
     onChange(gregorianValue, {
       jalaliValue,
-      jy: viewYear,
-      jm: viewMonth,
+      jy: year,
+      jm: month,
       jd: day,
     });
 
     setOpen(false);
+    setMonthMenuOpen(false);
+  };
+
+  const handleSelectDay = (day: number) => {
+    selectDate(viewYear, viewMonth, day);
+  };
+
+  const changeYear = (year: number) => {
+    const safeYear = Math.min(MAX_YEAR, Math.max(MIN_YEAR, year));
+    setViewYear(safeYear);
+    setYearInput(String(safeYear));
+  };
+
+  const commitYearInput = () => {
+    const nextYear = Number(toEnglishDigits(yearInput));
+
+    if (yearInput.length !== 4 || !Number.isInteger(nextYear)) {
+      setYearInput(String(viewYear));
+      return;
+    }
+
+    changeYear(nextYear);
+  };
+
+  const stepYear = (amount: number) => {
+    const typedYear = Number(toEnglishDigits(yearInput));
+    const baseYear =
+      yearInput.length === 4 && Number.isInteger(typedYear)
+        ? typedYear
+        : viewYear;
+
+    changeYear(baseYear + amount);
   };
 
   const handleClear = () => {
@@ -230,7 +293,15 @@ export default function JalaliDatePicker({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+            setMonthMenuOpen(false);
+            return;
+          }
+
+          setOpen(true);
+        }}
         className={cn(
           "flex h-12 w-full items-center justify-between rounded-xl border bg-gray-50 px-4 text-right text-sm outline-none transition",
           "focus:border-[#3b82f6] focus:ring-4 focus:ring-[#3b82f6]/10",
@@ -273,22 +344,120 @@ export default function JalaliDatePicker({
 
       {open && (
         <div className="absolute right-0 top-[calc(100%+8px)] z-50 w-full min-w-[320px] overflow-hidden rounded-2xl border border-gray-200 bg-white p-3 shadow-2xl dark:border-[#1e1e1e] dark:bg-[#111]">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="relative mb-3 flex items-center justify-between gap-2" dir="rtl">
             <button
               type="button"
               onClick={goNextMonth}
+              disabled={viewYear === MAX_YEAR && viewMonth === 12}
+              aria-label="ماه بعد"
               className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 dark:hover:bg-[#1a1a1a]"
             >
               <ChevronRight size={18} />
             </button>
 
-            <div className="text-sm font-bold text-gray-900 dark:text-white">
-              {MONTH_NAMES[viewMonth - 1]} {toPersianDigits(viewYear)}
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+              <div className="relative min-w-0">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={monthMenuOpen}
+                  onClick={() => setMonthMenuOpen((prev) => !prev)}
+                  className="flex h-9 min-w-[112px] items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm font-bold text-gray-800 transition hover:border-[#3b82f6]/50 dark:border-[#2a2a2a] dark:bg-[#0a0a0a] dark:text-white"
+                >
+                  <span>{MONTH_NAMES[viewMonth - 1]}</span>
+                  <ChevronDown
+                    size={15}
+                    className={cn(
+                      "shrink-0 text-gray-400 transition",
+                      monthMenuOpen && "rotate-180",
+                    )}
+                  />
+                </button>
+
+                {monthMenuOpen && (
+                  <div
+                    role="listbox"
+                    className="absolute right-0 top-[calc(100%+6px)] z-10 grid w-56 grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl dark:border-[#2a2a2a] dark:bg-[#151515]"
+                  >
+                    {MONTH_NAMES.map((month, index) => {
+                      const monthNumber = index + 1;
+                      const active = monthNumber === viewMonth;
+
+                      return (
+                        <button
+                          key={month}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setViewMonth(monthNumber);
+                            setMonthMenuOpen(false);
+                          }}
+                          className={cn(
+                            "flex items-center justify-between rounded-lg px-2.5 py-2 text-right text-xs font-semibold transition",
+                            active
+                              ? "bg-[#3b82f6]/10 text-[#3b82f6]"
+                              : "text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-[#202020]",
+                          )}
+                        >
+                          {month}
+                          {active && <Check size={14} />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex h-9 items-stretch overflow-hidden rounded-lg border border-gray-200 bg-gray-50 focus-within:border-[#3b82f6] focus-within:ring-4 focus-within:ring-[#3b82f6]/10 dark:border-[#2a2a2a] dark:bg-[#0a0a0a]">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={yearInput}
+                  maxLength={4}
+                  aria-label="سال"
+                  onChange={(event) => {
+                    const nextValue = toEnglishDigits(event.target.value).replace(/\D/g, "");
+                    setYearInput(nextValue);
+                  }}
+                  onBlur={commitYearInput}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      commitYearInput();
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  className="w-[66px] bg-transparent px-2 text-center text-sm font-bold text-gray-900 outline-none dark:text-white"
+                />
+
+                <span className="flex w-7 flex-col border-r border-gray-200 dark:border-[#2a2a2a]">
+                  <button
+                    type="button"
+                    aria-label="افزایش سال"
+                    disabled={viewYear >= MAX_YEAR}
+                    onClick={() => stepYear(1)}
+                    className="flex flex-1 items-center justify-center text-gray-500 transition hover:bg-gray-200 disabled:opacity-30 dark:hover:bg-[#252525]"
+                  >
+                    <ChevronUp size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="کاهش سال"
+                    disabled={viewYear <= MIN_YEAR}
+                    onClick={() => stepYear(-1)}
+                    className="flex flex-1 items-center justify-center border-t border-gray-200 text-gray-500 transition hover:bg-gray-200 disabled:opacity-30 dark:border-[#2a2a2a] dark:hover:bg-[#252525]"
+                  >
+                    <ChevronDown size={13} />
+                  </button>
+                </span>
+              </div>
             </div>
 
             <button
               type="button"
               onClick={goPrevMonth}
+              disabled={viewYear === MIN_YEAR && viewMonth === 1}
+              aria-label="ماه قبل"
               className="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 dark:hover:bg-[#1a1a1a]"
             >
               <ChevronLeft size={18} />
@@ -349,7 +518,8 @@ export default function JalaliDatePicker({
               onClick={() => {
                 setViewYear(today.jy);
                 setViewMonth(today.jm);
-                handleSelectDay(today.jd);
+                setYearInput(String(today.jy));
+                selectDate(today.jy, today.jm, today.jd);
               }}
               className="rounded-lg bg-[#3b82f6]/10 px-3 py-2 text-xs font-semibold text-[#3b82f6] transition hover:bg-[#3b82f6]/15"
             >
@@ -358,7 +528,10 @@ export default function JalaliDatePicker({
 
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                setMonthMenuOpen(false);
+              }}
               className="rounded-lg px-3 py-2 text-xs font-semibold text-gray-500 transition hover:bg-gray-100 dark:hover:bg-[#1a1a1a]"
             >
               بستن

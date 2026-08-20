@@ -19,6 +19,10 @@ import TodayServicesPage from "./pages/TodayServicesPage";
 import WeekServicesPage from "./pages/WeekServicesPage";
 import MonthServicesPage from "./pages/MonthServicesPage";
 import CallReportsPage from "./pages/CallReportsPage";
+import CasesListPage from "./pages/cases/CasesListPage";
+import CaseCreatePage from "./pages/cases/CaseCreatePage";
+import CaseDetailsPage from "./pages/cases/CaseDetailsPage";
+import CaseEditPage from "./pages/cases/CaseEditPage";
 
 export default function App() {
   return (
@@ -49,6 +53,10 @@ export default function App() {
           <Route path="/contacts/new" element={<ContactCreatePage />} />
           <Route path="/contacts/:id" element={<ContactDetailsPage />} />
           <Route path="/contacts/:id/edit" element={<ContactEditPage />} />
+          <Route path="/cases" element={<CasesListPage />} />
+          <Route path="/cases/new" element={<CaseCreatePage />} />
+          <Route path="/cases/:id" element={<CaseDetailsPage />} />
+          <Route path="/cases/:id/edit" element={<CaseEditPage />} />
           <Route
             path="/service-requests/today"
             element={<TodayServicesPage />}

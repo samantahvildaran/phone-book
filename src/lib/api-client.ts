@@ -217,13 +217,20 @@ export type Contact = {
   email: string | null;
   company: string | null;
   acquaintance_type: string | null;
+  national_code: string | null;
+  postal_code: string | null;
   address: string | null;
   birth_date: string | null;
   first_purchase_date: string | null;
   first_service_date: string | null;
   customer_type: CustomerType | null;
-  service_id: number | null;
-  service?: { id: number; name: string } | null;
+  service_id?: number | null; // legacy field; multi-service uses services/service_ids
+  service?: { id: number; name: string } | null; // legacy response compatibility
+  services?: Array<{
+    id: number;
+    name: string;
+    is_active?: boolean;
+  }>;
   description: string | null;
   created_by: number | null;
   creator?: {
@@ -381,6 +388,8 @@ export type ContactShowResponse = {
   message: string;
   data: {
     customer: Contact;
+    serviceIds: number[];
+    services: Array<{ id: number; name: string; is_active: boolean }>;
     purchases: CustomerPurchase[];
     serviceRequests: ServiceRequestItem[];
     smsLogs: SmsLog[];
@@ -395,12 +404,14 @@ export type ContactPayload = {
   email?: string;
   company?: string;
   acquaintance_type?: string;
+  national_code?: string;
+  postal_code?: string;
   address?: string;
   birth_date?: string;
   first_purchase_date?: string;
   first_service_date?: string;
   customer_type?: CustomerType;
-  service_id?: number;
+  service_ids?: number[];
   description?: string;
 };
 
@@ -408,6 +419,8 @@ export type QuickContactPayload = {
   first_name: string;
   last_name?: string;
   mobile: string;
+  description?: string;
+  service_ids?: number[];
 };
 
 export type IncomingCallData = {
@@ -473,7 +486,6 @@ export type DashboardStatsResponse = {
   data: DashboardStats;
 };
 
-
 function cleanServicePayload(payload: ServicePayload) {
   return {
     name: payload.name.trim(),
@@ -525,7 +537,7 @@ export const servicesApi = {
 };
 
 function cleanContactPayload(payload: ContactPayload) {
-  const cleanPayload: Record<string, string | number> = {
+  const cleanPayload: Record<string, string | number | number[]> = {
     first_name: payload.first_name.trim(),
     last_name: payload.last_name?.trim() || "",
     mobile: payload.mobile.trim(),
@@ -533,6 +545,8 @@ function cleanContactPayload(payload: ContactPayload) {
     email: payload.email?.trim() || "",
     company: payload.company?.trim() || "",
     acquaintance_type: payload.acquaintance_type?.trim() || "",
+    national_code: payload.national_code?.trim() || "",
+    postal_code: payload.postal_code?.trim() || "",
     address: payload.address?.trim() || "",
     customer_type: payload.customer_type || "bronze",
     description: payload.description?.trim() || "",
@@ -550,8 +564,12 @@ function cleanContactPayload(payload: ContactPayload) {
     cleanPayload.first_service_date = payload.first_service_date.trim();
   }
 
-  if (payload.service_id) {
-    cleanPayload.service_id = payload.service_id;
+  if (payload.service_ids !== undefined) {
+    cleanPayload.service_ids = Array.from(
+      new Set(
+        payload.service_ids.filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    );
   }
 
   return cleanPayload;
@@ -614,6 +632,8 @@ export const contactsApi = {
         first_name: payload.first_name.trim(),
         last_name: payload.last_name?.trim() || "",
         mobile: payload.mobile.trim(),
+        description: payload.description?.trim() || "",
+        service_ids: payload.service_ids || [],
       },
     );
 
@@ -816,6 +836,286 @@ export const callsApi = {
         chart: DashboardChartItem[];
       };
     }>("/calls/stats", { params: { days } });
+    return response.data;
+  },
+};
+
+export type CustomerLookup = {
+  id: number;
+  first_name: string;
+  last_name: string | null;
+  full_name: string;
+  mobile: string;
+  phone: string | null;
+  national_code: string | null;
+  postal_code: string | null;
+  address: string | null;
+  company: string | null;
+  services?: Array<{
+    id: number;
+    name: string;
+    is_active?: boolean;
+  }>;
+};
+
+export type CustomerCaseStatus = "draft" | "final";
+
+export type CustomerCase = {
+  id: number;
+  case_number: string | null;
+  status: CustomerCaseStatus;
+  is_final: boolean;
+  customer_id: number;
+  customer: CustomerLookup | null;
+  service_ids: number[];
+  services: Array<{
+    id: number;
+    name: string;
+    is_active?: boolean | null;
+  }>;
+  case_date: string | null;
+  admission_type: string | null;
+  mission_date: string | null;
+  contact_time: string | null;
+  action_time: string | null;
+  subscription_code: string | null;
+  caller_name: string | null;
+  mission_type: string | null;
+  shift: string | null;
+  admission_responsible: string | null;
+  national_code: string | null;
+  postal_code: string | null;
+  address: string | null;
+  gender: "male" | "female" | null;
+  age: number | null;
+  medical_history: string | null;
+  vehicle: string | null;
+  start_km: number | string | null;
+  end_km: number | string | null;
+  driver_name: string | null;
+  doctor_name: string | null;
+  nurse_name: string | null;
+  mission_report: string | null;
+  equipment_materials: string | null;
+  final_amount: number | string | null;
+  remaining_amount: number | string | null;
+  discount: number | string | null;
+  received_amount: number | string | null;
+  other_costs: number | string | null;
+  receipt_type: string | null;
+  total_amount: number | string | null;
+  payment_method: "cash" | "check" | "card_reader" | null;
+  mission_end_time: string | null;
+  mission_end_date: string | null;
+  doctor_recommendations: string | null;
+  receiver_after_mission: string | null;
+  created_by: number | null;
+  creator?: {
+    id: number;
+    name?: string | null;
+    username?: string | null;
+  } | null;
+  finalized_by: number | null;
+  finalizedBy?: {
+    id: number;
+    name?: string | null;
+    username?: string | null;
+  } | null;
+  finalized_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export type CustomerCasePayload = {
+  customer_id: number;
+  service_ids?: number[];
+  status?: CustomerCaseStatus;
+  case_number?: string | null;
+  case_date?: string | null;
+  admission_type?: string | null;
+  mission_date?: string | null;
+  contact_time?: string | null;
+  action_time?: string | null;
+  subscription_code?: string | null;
+  caller_name?: string | null;
+  mission_type?: string | null;
+  shift?: string | null;
+  admission_responsible?: string | null;
+  national_code?: string | null;
+  postal_code?: string | null;
+  address?: string | null;
+  gender?: "male" | "female" | "" | null;
+  age?: string | number | null;
+  medical_history?: string | null;
+  vehicle?: string | null;
+  start_km?: string | number | null;
+  end_km?: string | number | null;
+  driver_name?: string | null;
+  doctor_name?: string | null;
+  nurse_name?: string | null;
+  mission_report?: string | null;
+  equipment_materials?: string | null;
+  final_amount?: string | number | null;
+  remaining_amount?: string | number | null;
+  discount?: string | number | null;
+  received_amount?: string | number | null;
+  other_costs?: string | number | null;
+  receipt_type?: string | null;
+  total_amount?: string | number | null;
+  payment_method?: "cash" | "check" | "card_reader" | "" | null;
+  mission_end_time?: string | null;
+  mission_end_date?: string | null;
+  doctor_recommendations?: string | null;
+  receiver_after_mission?: string | null;
+};
+
+export type CustomerCasesMeta = {
+  currentPage: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+};
+
+export type CustomerCasesResponse = {
+  success: boolean;
+  message: string;
+  data: CustomerCase[];
+  meta: CustomerCasesMeta;
+};
+
+export type CustomerCaseResponse = {
+  success: boolean;
+  message: string;
+  data: CustomerCase;
+};
+
+function cleanOptionalCaseText(value?: string | null) {
+  const normalized = value?.trim();
+  return normalized ? normalized : null;
+}
+
+function cleanOptionalCaseNumber(value?: string | number | null) {
+  if (value === null || value === undefined || value === "") return null;
+
+  const normalizedDigits = String(value)
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[,\s٬،]/g, "");
+
+  const normalized = Number(normalizedDigits);
+  return Number.isFinite(normalized) ? normalized : null;
+}
+
+function cleanCustomerCasePayload(payload: CustomerCasePayload) {
+  return {
+    customer_id: payload.customer_id,
+    service_ids: Array.from(
+      new Set(
+        (payload.service_ids || []).filter(
+          (id) => Number.isInteger(id) && id > 0,
+        ),
+      ),
+    ),
+    status: payload.status,
+    case_number: cleanOptionalCaseText(payload.case_number),
+    case_date: cleanOptionalCaseText(payload.case_date),
+    admission_type: cleanOptionalCaseText(payload.admission_type),
+    mission_date: cleanOptionalCaseText(payload.mission_date),
+    contact_time: cleanOptionalCaseText(payload.contact_time),
+    action_time: cleanOptionalCaseText(payload.action_time),
+    subscription_code: cleanOptionalCaseText(payload.subscription_code),
+    caller_name: cleanOptionalCaseText(payload.caller_name),
+    mission_type: cleanOptionalCaseText(payload.mission_type),
+    shift: cleanOptionalCaseText(payload.shift),
+    admission_responsible: cleanOptionalCaseText(payload.admission_responsible),
+    national_code: cleanOptionalCaseText(payload.national_code),
+    postal_code: cleanOptionalCaseText(payload.postal_code),
+    address: cleanOptionalCaseText(payload.address),
+    gender: payload.gender || null,
+    age: cleanOptionalCaseNumber(payload.age),
+    medical_history: cleanOptionalCaseText(payload.medical_history),
+    vehicle: cleanOptionalCaseText(payload.vehicle),
+    start_km: cleanOptionalCaseNumber(payload.start_km),
+    end_km: cleanOptionalCaseNumber(payload.end_km),
+    driver_name: cleanOptionalCaseText(payload.driver_name),
+    doctor_name: cleanOptionalCaseText(payload.doctor_name),
+    nurse_name: cleanOptionalCaseText(payload.nurse_name),
+    mission_report: cleanOptionalCaseText(payload.mission_report),
+    equipment_materials: cleanOptionalCaseText(payload.equipment_materials),
+    final_amount: cleanOptionalCaseNumber(payload.final_amount),
+    remaining_amount: cleanOptionalCaseNumber(payload.remaining_amount),
+    discount: cleanOptionalCaseNumber(payload.discount),
+    received_amount: cleanOptionalCaseNumber(payload.received_amount),
+    other_costs: cleanOptionalCaseNumber(payload.other_costs),
+    receipt_type: cleanOptionalCaseText(payload.receipt_type),
+    total_amount: cleanOptionalCaseNumber(payload.total_amount),
+    payment_method: payload.payment_method || null,
+    mission_end_time: cleanOptionalCaseText(payload.mission_end_time),
+    mission_end_date: cleanOptionalCaseText(payload.mission_end_date),
+    doctor_recommendations: cleanOptionalCaseText(
+      payload.doctor_recommendations,
+    ),
+    receiver_after_mission: cleanOptionalCaseText(
+      payload.receiver_after_mission,
+    ),
+  };
+}
+
+export const casesApi = {
+  list: async (params?: {
+    search?: string;
+    customer_id?: number;
+    service_id?: number;
+    status?: CustomerCaseStatus;
+    payment_method?: "cash" | "check" | "card_reader";
+    page?: number;
+    limit?: number;
+  }) => {
+    const response = await apiClient.get<CustomerCasesResponse>("/cases", {
+      params: {
+        search: params?.search || undefined,
+        customer_id: params?.customer_id || undefined,
+        service_id: params?.service_id || undefined,
+        status: params?.status || undefined,
+        payment_method: params?.payment_method || undefined,
+        page: params?.page || undefined,
+        limit: params?.limit || 30,
+      },
+    });
+
+    return response.data;
+  },
+
+  show: async (id: number) => {
+    const response = await apiClient.get<CustomerCaseResponse>(`/cases/${id}`);
+    return response.data;
+  },
+
+  create: async (payload: CustomerCasePayload) => {
+    const response = await apiClient.post<CustomerCaseResponse>(
+      "/cases",
+      cleanCustomerCasePayload(payload),
+    );
+    return response.data;
+  },
+
+  update: async (id: number, payload: CustomerCasePayload) => {
+    const response = await apiClient.put<CustomerCaseResponse>(
+      `/cases/${id}`,
+      cleanCustomerCasePayload(payload),
+    );
+    return response.data;
+  },
+
+  finalize: async (id: number) => {
+    const response = await apiClient.post<CustomerCaseResponse>(
+      `/cases/${id}/finalize`,
+    );
+    return response.data;
+  },
+
+  remove: async (id: number) => {
+    const response = await apiClient.delete(`/cases/${id}`);
     return response.data;
   },
 };

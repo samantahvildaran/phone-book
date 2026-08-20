@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\CustomerCaseController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\ServiceRequestController;
@@ -33,6 +34,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/{customer}', [CustomerController::class, 'update']);
     Route::delete('/{customer}', [CustomerController::class, 'destroy']);
   });
+
+  Route::post('/cases/{customerCase}/finalize', [CustomerCaseController::class, 'finalize']);
+  Route::apiResource('cases', CustomerCaseController::class)
+    ->parameters(['cases' => 'customerCase']);
 
   Route::apiResource('services', ServiceController::class);
   Route::apiResource('service-requests', ServiceRequestController::class);

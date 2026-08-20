@@ -8,13 +8,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Loader2, PhoneCall, PhoneIncoming, X } from "lucide-react";
+import { Loader2, PhoneCall, PhoneIncoming, RefreshCw, X } from "lucide-react";
 import {
   contactsApi,
+  servicesApi,
   voipApi,
   type Contact,
   type IncomingCallData,
 } from "../../lib/api-client";
+import MultiSelect, { type MultiSelectOption } from "../ui/MultiSelect";
+import Textarea from "../ui/Textarea";
 import TextInput from "../ui/TextInput";
 import { useToast } from "../ui/ToastProvider";
 
@@ -31,6 +34,10 @@ export function useCall() {
   const context = useContext(CallContext);
   if (!context) throw new Error("useCall must be used inside CallProvider");
   return context;
+}
+
+function toPersianDigits(value: string | number) {
+  return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
 }
 
 function fullName(contact?: Contact | null) {
@@ -68,6 +75,11 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   );
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [description, setDescription] = useState("");
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [serviceOptions, setServiceOptions] = useState<MultiSelectOption[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [servicesError, setServicesError] = useState("");
   const [loading, setLoading] = useState(false);
   const lastCallRef = useRef("");
 
@@ -77,11 +89,43 @@ export default function CallProvider({ children }: { children: ReactNode }) {
     setOutgoing({ number: normalized, label: label || normalized });
   }, []);
 
-  const dismissIncoming = useCallback(() => {
-    setIncoming(null);
+  const resetIncomingForm = useCallback(() => {
     setFirstName("");
     setLastName("");
+    setDescription("");
+    setSelectedServiceIds([]);
+    setServicesError("");
   }, []);
+
+  const loadServices = useCallback(async () => {
+    setServicesLoading(true);
+    setServicesError("");
+
+    try {
+      const response = await servicesApi.list({ limit: 100 });
+      setServiceOptions(
+        response.data
+          .filter((service) => service.is_active)
+          .map((service) => ({
+            label: service.name,
+            value: String(service.id),
+            description: service.description || undefined,
+          })),
+      );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "دریافت لیست خدمات انجام نشد.";
+      setServicesError(message);
+      setServiceOptions([]);
+    } finally {
+      setServicesLoading(false);
+    }
+  }, []);
+
+  const dismissIncoming = useCallback(() => {
+    setIncoming(null);
+    resetIncomingForm();
+  }, [resetIncomingForm]);
 
   const acceptIncoming = useCallback(() => {
     if (!incoming) return;
@@ -100,8 +144,11 @@ export default function CallProvider({ children }: { children: ReactNode }) {
           if (call.is_new || key !== lastCallRef.current) {
             lastCallRef.current = key;
             setIncoming(call);
-            setFirstName("");
-            setLastName("");
+            resetIncomingForm();
+
+            if (!call.customer) {
+              void loadServices();
+            }
           }
         }
       } catch {
@@ -115,7 +162,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [loadServices, resetIncomingForm]);
 
   const placeCall = async () => {
     if (!outgoing) return;
@@ -148,17 +195,30 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (description.trim().length > 5000) {
+      toast.error("توضیحات نباید بیشتر از ۵۰۰۰ کاراکتر باشد.");
+      return;
+    }
+
+    if (selectedServiceIds.length > 50) {
+      toast.error("حداکثر ۵۰ خدمت قابل انتخاب است.");
+      return;
+    }
+
     setLoading(true);
     try {
       const response = await contactsApi.quickCreate({
         first_name: firstName,
         last_name: lastName,
         mobile: incoming.number,
+        description,
+        service_ids: selectedServiceIds.map(Number),
       });
+
       setIncoming((call) =>
         call ? { ...call, customer: response.data } : call,
       );
-      toast.success("مشتری ثبت شد.");
+      toast.success(response.message || "اطلاعات مشتری ثبت شد.");
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "ثبت مشتری انجام نشد.";
@@ -184,25 +244,38 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
       {incoming && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-[#222] dark:bg-[#0f0f0f]">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 animate-pulse items-center justify-center rounded-full bg-emerald-500 text-white">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="incoming-call-title"
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-[#222] dark:bg-[#0f0f0f]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 animate-pulse items-center justify-center rounded-full bg-emerald-500 text-white">
                   <PhoneIncoming size={22} />
                 </div>
-                <div>
-                  <div className="text-sm font-bold text-emerald-600">
+                <div className="min-w-0">
+                  <div
+                    id="incoming-call-title"
+                    className="text-sm font-bold text-emerald-600"
+                  >
                     تماس ورودی
                   </div>
-                  <div dir="ltr" className="mt-1 font-mono text-xl font-bold">
-                    {incoming.number}
+                  <div
+                    dir="ltr"
+                    className="mt-1 truncate font-sans text-2xl font-extrabold tracking-[0.08em] text-gray-900 tabular-nums dark:text-white"
+                    title={incoming.number}
+                  >
+                    {toPersianDigits(incoming.number)}
                   </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={dismissIncoming}
-                className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#222]"
+                aria-label="بستن پنجره تماس ورودی"
+                className="shrink-0 rounded-xl p-2 text-gray-500 transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-500/10 dark:hover:bg-[#222]"
               >
                 <X size={18} />
               </button>
@@ -224,32 +297,89 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                 )}
               </div>
             ) : (
-              <div className="mt-5 space-y-3">
-                <div className="text-sm font-bold">
-                  این شماره در سامانه ثبت نشده است
+              <div className="mt-5 space-y-4">
+                <div>
+                  <div className="text-sm font-bold">
+                    این شماره در سامانه ثبت نشده است
+                  </div>
+                  <div className="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
+                    اطلاعات مشتری را ثبت کنید. انتخاب خدمات اختیاری است و
+                    می‌توانید چند خدمت را هم‌زمان انتخاب کنید.
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+
+                <div className="grid gap-3 sm:grid-cols-2">
                   <TextInput
+                    label="نام"
+                    required
                     value={firstName}
                     onChange={(event) => setFirstName(event.target.value)}
-                    placeholder="نام"
+                    placeholder="نام مشتری"
                     disabled={loading}
                   />
                   <TextInput
+                    label="نام خانوادگی"
                     value={lastName}
                     onChange={(event) => setLastName(event.target.value)}
                     placeholder="نام خانوادگی"
                     disabled={loading}
                   />
                 </div>
+
+                <Textarea
+                  label="توضیحات"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  placeholder="توضیحات مربوط به مشتری یا درخواست او..."
+                  helper="اختیاری"
+                  rows={3}
+                  maxLength={5000}
+                  disabled={loading}
+                />
+
+                <MultiSelect
+                  label="خدمات"
+                  value={selectedServiceIds}
+                  options={serviceOptions}
+                  onChange={setSelectedServiceIds}
+                  placeholder="انتخاب یک یا چند خدمت (اختیاری)"
+                  searchPlaceholder="نام خدمت را جستجو کنید..."
+                  helper="اختیاری؛ برای انتخاب چند مورد، هر خدمت را جداگانه انتخاب کنید."
+                  loading={servicesLoading}
+                  disabled={loading}
+                />
+
+                {servicesError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-900/50 dark:bg-amber-900/20 dark:text-amber-300"
+                  >
+                    <div>{servicesError}</div>
+                    <button
+                      type="button"
+                      onClick={() => void loadServices()}
+                      disabled={servicesLoading || loading}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-2.5 py-1.5 font-semibold transition hover:bg-amber-100 disabled:opacity-60 dark:border-amber-800 dark:hover:bg-amber-900/30"
+                    >
+                      <RefreshCw
+                        size={14}
+                        className={servicesLoading ? "animate-spin" : ""}
+                      />
+                      تلاش دوباره
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={saveUnknownCustomer}
                   disabled={loading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading && <Loader2 size={16} className="animate-spin" />}
-                  ثبت مشتری
+                  {selectedServiceIds.length > 0
+                    ? "ثبت مشتری و خدمات"
+                    : "ثبت مشتری"}
                 </button>
               </div>
             )}
@@ -257,7 +387,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={acceptIncoming}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-4 focus:ring-emerald-500/20"
             >
               <PhoneCall size={18} />
               تماس با این شماره
@@ -268,11 +398,17 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
       {outgoing && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-gray-200 bg-white p-5 text-center shadow-2xl dark:border-[#222] dark:bg-[#0f0f0f]">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="outgoing-call-title"
+            className="w-full max-w-sm rounded-3xl border border-gray-200 bg-white p-5 text-center shadow-2xl dark:border-[#222] dark:bg-[#0f0f0f]"
+          >
             <button
               type="button"
               onClick={() => !loading && setOutgoing(null)}
-              className="mr-auto block rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-[#222]"
+              aria-label="بستن پنجره تماس"
+              className="mr-auto block rounded-xl p-2 text-gray-500 transition hover:bg-gray-100 focus:outline-none focus:ring-4 focus:ring-gray-500/10 dark:hover:bg-[#222]"
             >
               <X size={18} />
             </button>
@@ -283,12 +419,19 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                 <PhoneCall size={28} />
               )}
             </div>
-            <div className="mt-3 text-sm text-gray-500">
+            <div
+              id="outgoing-call-title"
+              className="mt-3 text-sm text-gray-500"
+            >
               {loading ? "در حال برقراری تماس..." : "تماس با"}
             </div>
             <div className="mt-1 text-lg font-bold">{outgoing.label}</div>
-            <div dir="ltr" className="mt-1 font-mono">
-              {outgoing.number}
+            <div
+              dir="ltr"
+              className="mt-1 font-sans text-lg font-bold tracking-[0.08em] text-gray-900 tabular-nums dark:text-white"
+              title={outgoing.number}
+            >
+              {toPersianDigits(outgoing.number)}
             </div>
             <TextInput
               value={extension}

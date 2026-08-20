@@ -8,8 +8,10 @@ use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
+use App\Models\ServiceRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CustomerController extends Controller
 {
@@ -17,11 +19,10 @@ class CustomerController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
         $limit = (int) $request->query('limit', 30);
-
         $limit = $limit > 0 ? min($limit, 100) : 30;
 
         $query = Customer::query()
-            ->with(['creator:id,name,username', 'service:id,name'])
+            ->with(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active'])
             ->latest('id');
 
         if ($search !== '') {
@@ -37,8 +38,13 @@ class CustomerController extends Controller
                     ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('company', 'like', "%{$search}%")
                     ->orWhere('acquaintance_type', 'like', "%{$search}%")
+                    ->orWhere('national_code', 'like', "%{$search}%")
+                    ->orWhere('postal_code', 'like', "%{$search}%")
                     ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                    ->orWhere('description', 'like', "%{$search}%")
+                    ->orWhereHas('services', function ($serviceQuery) use ($search) {
+                        $serviceQuery->where('services.name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -60,23 +66,47 @@ class CustomerController extends Controller
     public function quickStore(QuickStoreCustomerRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $createdBy = $request->user()?->id;
+        $serviceIds = array_values(array_unique($validated['service_ids'] ?? []));
 
-        $customer = Customer::create([
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'] ?? null,
-            'mobile' => $validated['mobile'],
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'company' => $validated['company'] ?? null,
-            'customer_type' => $validated['customer_type'] ?? 'bronze',
-            'created_by' => $request->user()?->id,
-        ]);
+        $customer = DB::transaction(function () use ($validated, $createdBy, $serviceIds) {
+            $customer = Customer::create([
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'] ?? null,
+                'mobile' => $validated['mobile'],
+                'phone' => $validated['phone'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'company' => $validated['company'] ?? null,
+                'customer_type' => $validated['customer_type'] ?? 'bronze',
+                'service_id' => $serviceIds[0] ?? null,
+                'description' => $validated['description'] ?? null,
+                'created_by' => $createdBy,
+            ]);
 
-        $customer->load('creator:id,name,username');
+            $customer->services()->sync($serviceIds);
+
+            foreach ($serviceIds as $serviceId) {
+                ServiceRequest::create([
+                    'customer_id' => $customer->id,
+                    'service_id' => $serviceId,
+                    'caller_number' => $validated['mobile'],
+                    'requested_at' => now(),
+                    'status' => 'pending',
+                    'description' => $validated['description'] ?? null,
+                    'created_by' => $createdBy,
+                ]);
+            }
+
+            return $customer;
+        });
+
+        $customer->load(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
 
         return response()->json([
             'success' => true,
-            'message' => 'مشتری با فرم سریع با موفقیت ثبت شد.',
+            'message' => count($serviceIds) > 0
+                ? 'مشتری و خدمات انتخاب‌شده با موفقیت ثبت شدند.'
+                : 'مشتری با فرم سریع با موفقیت ثبت شد.',
             'data' => new CustomerResource($customer),
         ], 201);
     }
@@ -84,26 +114,34 @@ class CustomerController extends Controller
     public function store(StoreCustomerRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $serviceIds = array_values(array_unique($validated['service_ids'] ?? []));
 
-        $customer = Customer::create([
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'] ?? null,
-            'mobile' => $validated['mobile'],
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'company' => $validated['company'] ?? null,
-            'acquaintance_type' => $validated['acquaintance_type'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'birth_date' => $validated['birth_date'] ?? null,
-            'first_purchase_date' => $validated['first_purchase_date'] ?? null,
-            'first_service_date' => $validated['first_service_date'] ?? null,
-            'customer_type' => $validated['customer_type'] ?? 'bronze',
-            'service_id' => $validated['service_id'] ?? null,
-            'description' => $validated['description'] ?? null,
-            'created_by' => $request->user()?->id,
-        ]);
+        $customer = DB::transaction(function () use ($request, $validated, $serviceIds) {
+            $customer = Customer::create([
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'] ?? null,
+                'mobile' => $validated['mobile'],
+                'phone' => $validated['phone'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'company' => $validated['company'] ?? null,
+                'acquaintance_type' => $validated['acquaintance_type'] ?? null,
+                'national_code' => $validated['national_code'] ?? null,
+                'postal_code' => $validated['postal_code'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'birth_date' => $validated['birth_date'] ?? null,
+                'first_purchase_date' => $validated['first_purchase_date'] ?? null,
+                'first_service_date' => $validated['first_service_date'] ?? null,
+                'customer_type' => $validated['customer_type'] ?? 'bronze',
+                'service_id' => $serviceIds[0] ?? null,
+                'description' => $validated['description'] ?? null,
+                'created_by' => $request->user()?->id,
+            ]);
 
-        $customer->load(['creator:id,name,username', 'service:id,name']);
+            $customer->services()->sync($serviceIds);
+            return $customer;
+        });
+
+        $customer->load(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
 
         return response()->json([
             'success' => true,
@@ -114,7 +152,7 @@ class CustomerController extends Controller
 
     public function show(Customer $customer): JsonResponse
     {
-        $customer->loadMissing(['creator:id,name,username', 'service:id,name']);
+        $customer->loadMissing(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
 
         $purchases = method_exists($customer, 'purchases')
             ? $customer->purchases()->latest('id')->get()
@@ -133,6 +171,12 @@ class CustomerController extends Controller
             'message' => 'اطلاعات مشتری دریافت شد.',
             'data' => [
                 'customer' => new CustomerResource($customer),
+                'serviceIds' => $customer->services->pluck('id')->values()->all(),
+                'services' => $customer->services->map(fn($service) => [
+                    'id' => $service->id,
+                    'name' => $service->name,
+                    'is_active' => (bool) $service->is_active,
+                ])->values()->all(),
                 'purchases' => $purchases,
                 'serviceRequests' => $serviceRequests,
                 'smsLogs' => $smsLogs,
@@ -143,25 +187,40 @@ class CustomerController extends Controller
     public function update(UpdateCustomerRequest $request, Customer $customer): JsonResponse
     {
         $validated = $request->validated();
+        $hasServiceIds = array_key_exists('service_ids', $validated);
+        $serviceIds = array_values(array_unique($validated['service_ids'] ?? []));
 
-        $customer->update([
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'] ?? null,
-            'mobile' => $validated['mobile'],
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'company' => $validated['company'] ?? null,
-            'acquaintance_type' => $validated['acquaintance_type'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'birth_date' => $validated['birth_date'] ?? null,
-            'first_purchase_date' => $validated['first_purchase_date'] ?? null,
-            'first_service_date' => $validated['first_service_date'] ?? null,
-            'customer_type' => $validated['customer_type'] ?? 'bronze',
-            'service_id' => $validated['service_id'] ?? null,
-            'description' => $validated['description'] ?? null,
-        ]);
+        DB::transaction(function () use ($customer, $validated, $serviceIds, $hasServiceIds) {
+            $attributes = [
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'] ?? null,
+                'mobile' => $validated['mobile'],
+                'phone' => $validated['phone'] ?? null,
+                'email' => $validated['email'] ?? null,
+                'company' => $validated['company'] ?? null,
+                'acquaintance_type' => $validated['acquaintance_type'] ?? null,
+                'national_code' => $validated['national_code'] ?? null,
+                'postal_code' => $validated['postal_code'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'birth_date' => $validated['birth_date'] ?? null,
+                'first_purchase_date' => $validated['first_purchase_date'] ?? null,
+                'first_service_date' => $validated['first_service_date'] ?? null,
+                'customer_type' => $validated['customer_type'] ?? 'bronze',
+                'description' => $validated['description'] ?? null,
+            ];
 
-        $customer->load(['creator:id,name,username', 'service:id,name']);
+            if ($hasServiceIds) {
+                $attributes['service_id'] = $serviceIds[0] ?? null;
+            }
+
+            $customer->update($attributes);
+
+            if ($hasServiceIds) {
+                $customer->services()->sync($serviceIds);
+            }
+        });
+
+        $customer->load(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
 
         return response()->json([
             'success' => true,
@@ -172,6 +231,13 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer): JsonResponse
     {
+        if (method_exists($customer, 'cases') && $customer->cases()->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'این مشتری دارای پرونده است و قابل حذف نیست.',
+            ], 422);
+        }
+
         $customer->delete();
 
         return response()->json([

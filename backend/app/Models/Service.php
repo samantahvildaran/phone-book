@@ -28,6 +28,12 @@ class Service extends Model
     return $this->belongsTo(User::class, 'created_by');
   }
 
+  public function customers()
+  {
+    return $this->belongsToMany(Customer::class, 'customer_service')
+      ->withTimestamps();
+  }
+
   public function serviceRequests()
   {
     return $this->hasMany(ServiceRequest::class);

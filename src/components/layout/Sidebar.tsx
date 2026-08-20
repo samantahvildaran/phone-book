@@ -17,6 +17,7 @@ import {
   CalendarRange,
   CalendarDays,
   CirclePlus,
+  FolderOpen,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useUser } from "../../hooks/useUser";
@@ -117,6 +118,37 @@ const allCategories: Category[] = [
         label: "افزودن مشتری",
         href: "/contacts/new",
         icon: UserRoundPlus,
+        menuId: "customers",
+        matchMode: "exact",
+      },
+    ],
+  },
+  {
+    id: "cases",
+    label: "پرونده‌ها",
+    icon: FolderOpen,
+    // پرونده‌ها فعلاً از همان دسترسی مشتریان استفاده می‌کنند تا نیاز به تغییر PermissionSeeder نباشد.
+    menuId: "customers",
+    routeMatcher: (pathname) => pathname.startsWith("/cases"),
+    items: [
+      {
+        label: "لیست پرونده‌ها",
+        href: "/cases",
+        icon: ClipboardList,
+        menuId: "customers",
+        matchMode: "custom",
+        isActive: (pathname) => {
+          if (pathname === "/cases") return true;
+          if (pathname === "/cases/new") return false;
+          if (/^\/cases\/\d+$/.test(pathname)) return true;
+          if (/^\/cases\/\d+\/edit$/.test(pathname)) return true;
+          return false;
+        },
+      },
+      {
+        label: "افزودن پرونده",
+        href: "/cases/new",
+        icon: CirclePlus,
         menuId: "customers",
         matchMode: "exact",
       },

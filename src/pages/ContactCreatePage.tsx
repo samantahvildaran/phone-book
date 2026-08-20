@@ -1,14 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2, Save } from "lucide-react";
-import {
-  contactsApi,
-  servicesApi,
-  type ContactPayload,
-} from "../lib/api-client";
+import { contactsApi, type ContactPayload } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
-import Dropdown, { type DropdownOption } from "../components/ui/Dropdown";
 import JalaliDatePicker from "../components/ui/JalaliDatePicker";
 import { useToast } from "../components/ui/ToastProvider";
 import {
@@ -29,11 +24,12 @@ type ContactFormState = {
   email: string;
   company: string;
   acquaintance_type: string;
+  national_code: string;
+  postal_code: string;
   address: string;
   birth_date: string;
   first_purchase_date: string;
   first_service_date: string;
-  service_id: string;
   description: string;
 };
 
@@ -45,11 +41,12 @@ const initialForm: ContactFormState = {
   email: "",
   company: "",
   acquaintance_type: "",
+  national_code: "",
+  postal_code: "",
   address: "",
   birth_date: "",
   first_purchase_date: "",
   first_service_date: "",
-  service_id: "",
   description: "",
 };
 
@@ -61,23 +58,6 @@ export default function ContactCreatePage() {
   const [errors, setErrors] = useState<ValidationErrors<ContactFormState>>({});
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
-  const [serviceOptions, setServiceOptions] = useState<DropdownOption[]>([]);
-
-  useEffect(() => {
-    servicesApi
-      .list({ limit: 100 })
-      .then((response) => {
-        setServiceOptions(
-          response.data
-            .filter((item) => item.is_active)
-            .map((item) => ({
-              label: item.name,
-              value: String(item.id),
-            })),
-        );
-      })
-      .catch(() => toast.error("دریافت لیست خدمات انجام نشد."));
-  }, [toast]);
 
   const updateField = <K extends keyof ContactFormState>(
     key: K,
@@ -118,7 +98,8 @@ export default function ContactCreatePage() {
       acquaintance_type: [
         maxLength(255, "نوع آشنایی نباید بیشتر از ۲۵۵ کاراکتر باشد."),
       ],
-      service_id: [required("نوع خدمات الزامی است.")],
+      national_code: [maxLength(20, "کد ملی نباید بیشتر از ۲۰ رقم باشد.")],
+      postal_code: [maxLength(20, "کد پستی نباید بیشتر از ۲۰ رقم باشد.")],
     });
   };
 
@@ -143,11 +124,12 @@ export default function ContactCreatePage() {
       email: form.email.trim(),
       company: form.company.trim(),
       acquaintance_type: form.acquaintance_type.trim(),
+      national_code: form.national_code.trim(),
+      postal_code: form.postal_code.trim(),
       address: form.address.trim(),
       birth_date: form.birth_date,
       first_purchase_date: form.first_purchase_date,
       first_service_date: form.first_service_date,
-      service_id: Number(form.service_id),
       description: form.description.trim(),
     };
 
@@ -249,13 +231,30 @@ export default function ContactCreatePage() {
             error={errors.acquaintance_type}
           />
 
-          <Dropdown
-            label="نوع خدمات"
-            value={form.service_id}
-            options={serviceOptions}
-            onChange={(value) => updateField("service_id", value)}
-            error={errors.service_id}
-            searchable
+          <TextInput
+            label="کد ملی"
+            value={form.national_code}
+            onChange={(e) =>
+              updateField("national_code", e.target.value.replace(/\D/g, ""))
+            }
+            placeholder="کد ملی"
+            inputMode="numeric"
+            dir="ltr"
+            className="text-left"
+            error={errors.national_code}
+          />
+
+          <TextInput
+            label="کد پستی"
+            value={form.postal_code}
+            onChange={(e) =>
+              updateField("postal_code", e.target.value.replace(/\D/g, ""))
+            }
+            placeholder="کد پستی"
+            inputMode="numeric"
+            dir="ltr"
+            className="text-left"
+            error={errors.postal_code}
           />
 
           <JalaliDatePicker

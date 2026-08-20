@@ -4,20 +4,27 @@ import {
   ArrowRight,
   CalendarDays,
   Edit3,
+  Eye,
+  CirclePlus,
+  FolderOpen,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   MessageSquare,
   Phone,
   ShoppingBag,
   Smartphone,
+  Search,
   User,
   Wrench,
 } from "lucide-react";
 import { toJalaali } from "jalaali-js";
 import {
+  casesApi,
   contactsApi,
   type Contact,
+  type CustomerCase,
   type CustomerPurchase,
   type ServiceRequestItem,
   type SmsLog,
@@ -110,6 +117,10 @@ export default function ContactDetailsPage() {
     [],
   );
   const [smsLogs, setSmsLogs] = useState<SmsLog[]>([]);
+  const [cases, setCases] = useState<CustomerCase[]>([]);
+  const [caseSearch, setCaseSearch] = useState("");
+  const [casesLoading, setCasesLoading] = useState(false);
+  const [casesError, setCasesError] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -148,6 +159,43 @@ export default function ContactDetailsPage() {
     loadDetails();
   }, [contactId, toast]);
 
+  useEffect(() => {
+    if (!contactId || Number.isNaN(contactId)) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setCasesLoading(true);
+      setCasesError("");
+
+      try {
+        const response = await casesApi.list({
+          customer_id: contactId,
+          search: caseSearch.trim() || undefined,
+          limit: 30,
+        });
+
+        if (!cancelled) {
+          setCases(response.data);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setCasesError(
+            err instanceof Error
+              ? err.message
+              : "دریافت پرونده‌های مشتری انجام نشد.",
+          );
+        }
+      } finally {
+        if (!cancelled) setCasesLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [contactId, caseSearch]);
+
   if (loading) {
     return (
       <main className="flex min-h-[400px] items-center justify-center p-4 sm:p-6">
@@ -184,7 +232,7 @@ export default function ContactDetailsPage() {
             </h1>
 
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              مشخصات، خریدها، خدمات و پیامک‌های این مشتری
+              مشخصات، پرونده‌ها، خریدها، خدمات و پیامک‌های این مشتری
             </p>
           </div>
 
@@ -260,9 +308,17 @@ export default function ContactDetailsPage() {
 
           <InfoItem label="طریقه آشنایی" value={customer.acquaintance_type} />
 
+          <InfoItem label="کد ملی" value={customer.national_code} dir="ltr" />
+
+          <InfoItem label="کد پستی" value={customer.postal_code} dir="ltr" />
+
           <InfoItem
             label="نوع خدمات"
-            value={customer.service?.name || "-"}
+            value={
+              customer.services && customer.services.length > 0
+                ? customer.services.map((service) => service.name).join("، ")
+                : customer.service?.name || "-"
+            }
           />
 
           <InfoItem
@@ -295,6 +351,123 @@ export default function ContactDetailsPage() {
             {customer.description || "-"}
           </p>
         </div>
+      </section>
+
+      <section className="rounded-xl border border-gray-200 bg-white p-5 dark:border-[#1e1e1e]/50 dark:bg-[#0f0f0f]">
+        <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-2">
+            <FolderOpen size={18} className="text-[#3b82f6]" />
+            <div>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                پرونده‌های مشتری
+              </h3>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                جستجو بر اساس شماره پرونده و اطلاعات مأموریت
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/cases?customer_id=${customer.id}`}
+              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-[#222] dark:text-gray-300"
+            >
+              <FolderOpen size={15} />
+              مشاهده همه
+            </Link>
+            <Link
+              to={`/cases/new?customer_id=${customer.id}`}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#3b82f6] px-3 py-2 text-xs font-semibold text-white"
+            >
+              <CirclePlus size={15} />
+              پرونده جدید
+            </Link>
+          </div>
+        </div>
+
+        <div className="relative mb-4">
+          <Search
+            size={16}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            value={caseSearch}
+            onChange={(event) => setCaseSearch(event.target.value)}
+            placeholder="شماره پرونده، نوع مأموریت، خدمت، پزشک..."
+            className="h-11 w-full rounded-xl border border-gray-200 bg-gray-50 pr-9 pl-3 text-sm outline-none transition focus:border-[#3b82f6] focus:ring-4 focus:ring-[#3b82f6]/10 dark:border-[#1e1e1e]/50 dark:bg-[#0a0a0a] dark:text-white"
+          />
+        </div>
+
+        {casesLoading ? (
+          <div className="flex min-h-28 items-center justify-center">
+            <Loader2 className="h-5 w-5 animate-spin text-[#3b82f6]" />
+          </div>
+        ) : casesError ? (
+          <div className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs text-red-600 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400">
+            {casesError}
+          </div>
+        ) : cases.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-gray-200 px-4 py-8 text-center text-sm text-gray-500 dark:border-[#222] dark:text-gray-400">
+            پرونده‌ای برای این مشتری پیدا نشد.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {cases.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-[#1e1e1e]/50 dark:bg-[#0a0a0a] md:flex-row md:items-center md:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-gray-900 dark:text-white">
+                      پرونده{" "}
+                      {item.case_number
+                        ? toPersianDigits(item.case_number)
+                        : toPersianDigits(item.id)}
+                    </span>
+                    <span
+                      className={
+                        item.status === "final"
+                          ? "inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400"
+                          : "inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-400"
+                      }
+                    >
+                      {item.status === "final" && <Lock size={12} />}
+                      {item.status === "final" ? "نهایی" : "موقت"}
+                    </span>
+                    {item.mission_type && (
+                      <span className="rounded-md bg-blue-500/10 px-2 py-1 text-xs font-semibold text-[#3b82f6]">
+                        {item.mission_type}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {item.services.map((service) => (
+                      <span
+                        key={service.id}
+                        className="rounded-md bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 shadow-sm dark:bg-[#111] dark:text-gray-300"
+                      >
+                        {service.name}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-2 text-xs text-gray-500">
+                    تاریخ:{" "}
+                    {formatJalaliDate(item.mission_date || item.case_date)}
+                  </div>
+                </div>
+
+                <Link
+                  to={`/cases/${item.id}`}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-[#222] dark:bg-[#111] dark:text-gray-300"
+                >
+                  <Eye size={15} />
+                  جزئیات پرونده
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">

@@ -17,12 +17,14 @@ class Customer extends Model
     'email',
     'company',
     'acquaintance_type',
+    'national_code',
+    'postal_code',
     'address',
     'birth_date',
     'first_purchase_date',
     'first_service_date',
     'customer_type',
-    'service_id',
+    'service_id', // legacy compatibility; primary source is customer_service pivot
     'description',
     'created_by',
   ];
@@ -49,6 +51,17 @@ class Customer extends Model
   public function service()
   {
     return $this->belongsTo(Service::class);
+  }
+
+  public function services()
+  {
+    return $this->belongsToMany(Service::class, 'customer_service')
+      ->withTimestamps();
+  }
+
+  public function cases()
+  {
+    return $this->hasMany(CustomerCase::class, 'customer_id');
   }
 
   public function purchases()
