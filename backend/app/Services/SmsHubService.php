@@ -108,7 +108,7 @@ class SmsHubService
     /** @return array<int, mixed> */
     public function getDlr(SmsSetting $settings, array $messageIds): array
     {
-        $response = $this->request($settings, 'POST', '/api/message/getdlr', array_values($messageIds));
+        $response = $this->request($settings, 'POST', '/api/message/getdlr?returnLongId=true', array_values($messageIds));
         $payload = $response->json();
         $this->assertSucceeded($payload, $response);
         return is_array($payload) ? ($payload['data'] ?? $payload['Data'] ?? []) : [];
