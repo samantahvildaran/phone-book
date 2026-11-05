@@ -37,12 +37,12 @@ export function minLength(min: number, message?: string) {
 }
 
 export function mobile(
-  message = "شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود.",
+  message = "شماره همراه باید ۱۰ رقم و با 9 (یا ۱۱ رقم و با 09) شروع شود.",
 ) {
   return (value: any) => {
     if (!value) return null;
 
-    return /^9\d{0,19}$/.test(String(value).trim()) ? null : message;
+    return /^(?:9\d{9}|09\d{9})$/.test(String(value).trim()) ? null : message;
   };
 }
 

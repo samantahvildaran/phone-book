@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class QuickStoreCustomerRequest extends FormRequest
 {
@@ -17,7 +18,7 @@ class QuickStoreCustomerRequest extends FormRequest
         $this->merge([
             'first_name' => $this->filled('first_name') ? trim((string) $this->input('first_name')) : null,
             'last_name' => $this->filled('last_name') ? trim((string) $this->input('last_name')) : null,
-            'mobile' => $this->filled('mobile') ? trim((string) $this->input('mobile')) : null,
+            'mobile' => $this->filled('mobile') ? $this->normalizeMobileForAsterisk((string) $this->input('mobile')) : null,
             'phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null,
             'email' => $this->filled('email') ? trim((string) $this->input('email')) : null,
             'company' => $this->filled('company') ? trim((string) $this->input('company')) : null,
@@ -26,12 +27,48 @@ class QuickStoreCustomerRequest extends FormRequest
         ]);
     }
 
+    /** Store mobile numbers with one leading 9; sending normalizes them separately. */
+    private function normalizeMobileForAsterisk(string $mobile): string
+    {
+        $mobile = strtr(trim($mobile), [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+        $mobile = preg_replace('/[\s\-()]+/u', '', $mobile) ?? $mobile;
+
+        return str_starts_with($mobile, '9') ? $mobile : '9' . $mobile;
+    }
+
     public function rules(): array
     {
         return [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
-            'mobile' => ['required', 'string', 'max:20', 'regex:/^9\d{0,19}$/', 'unique:customers,mobile'],
+            'mobile' => [
+                'required',
+                'string',
+                'regex:/^9(?:\d{9}|09\d{9})$/',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (!is_string($value) || !preg_match('/^9(?:\d{9}|09\d{9})$/', $value)) {
+                        return;
+                    }
+
+                    // Also reject duplicates saved in pre-Asterisk formats.
+                    $variants = [
+                        $value,
+                        substr($value, 1),
+                        substr($value, 2),
+                        '98' . substr($value, 2),
+                        '0098' . substr($value, 2),
+                    ];
+
+                    if (DB::table('customers')->whereIn('mobile', $variants)->exists()) {
+                        $fail('این شماره همراه قبلاً ثبت شده است.');
+                    }
+                },
+            ],
             'phone' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
             'company' => ['nullable', 'string', 'max:255'],
@@ -53,7 +90,7 @@ class QuickStoreCustomerRequest extends FormRequest
             'mobile.required' => 'شماره همراه الزامی است.',
             'mobile.string' => 'شماره همراه باید متنی باشد.',
             'mobile.max' => 'شماره همراه نباید بیشتر از ۲۰ کاراکتر باشد.',
-            'mobile.regex' => 'شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود.',
+            'mobile.regex' => 'شماره همراه معتبر نیست. مثال شماره با پیش‌شماره Asterisk: 909120000000',
             'mobile.unique' => 'این شماره همراه قبلاً ثبت شده است.',
             'phone.string' => 'شماره تلفن باید متنی باشد.',
             'phone.max' => 'شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.',

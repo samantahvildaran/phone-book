@@ -11,7 +11,8 @@ import ContactEditPage from "./pages/ContactEditPage";
 import ContactDetailsPage from "./pages/ContactDetailsPage";
 import ProfilePage from "./pages/ProfilePage";
 import PermissionsPage from "./pages/PermissionsPage";
-import SettingsPage from "./pages/SettingsPage";
+import SmsSettingsPage from "./pages/SmsSettingsPage";
+import SmsLogsPage from "./pages/SmsLogsPage";
 import ServicesListPage from "./pages/ServicesListPage";
 import ServiceCreatePage from "./pages/ServiceCreatePage";
 import ServiceEditPage from "./pages/ServiceEditPage";
@@ -68,7 +69,8 @@ export default function App() {
           />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/permissions" element={<PermissionsPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings" element={<SmsSettingsPage />} />
+          <Route path="/sms/logs" element={<SmsLogsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

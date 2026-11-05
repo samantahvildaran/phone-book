@@ -18,6 +18,7 @@ import {
   CalendarDays,
   CirclePlus,
   FolderOpen,
+  MessageSquare,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useUser } from "../../hooks/useUser";
@@ -218,12 +219,19 @@ const allCategories: Category[] = [
     label: "تنظیمات",
     icon: Settings,
     menuId: "settings",
-    routeMatcher: (pathname) => pathname.startsWith("/settings"),
+    routeMatcher: (pathname) => pathname.startsWith("/settings") || pathname.startsWith("/sms/"),
     items: [
       {
-        label: "تنظیمات",
+        label: "تنظیمات پیامک",
         href: "/settings",
         icon: SlidersHorizontal,
+        menuId: "settings",
+        matchMode: "exact",
+      },
+      {
+        label: "گزارش پیامک‌ها و خطاهای API",
+        href: "/sms/logs",
+        icon: MessageSquare,
         menuId: "settings",
         matchMode: "exact",
       },
@@ -365,7 +373,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     return (
       <div
         className={cn(
-          "fixed right-0 top-0 z-50 flex h-full transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
+          "fixed right-0 top-0 z-50 flex h-full shrink-0 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
           open ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -392,7 +400,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
         <div
           className={cn(
-            "fixed right-0 top-0 z-50 flex h-full transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
+            "fixed right-0 top-0 z-50 flex h-full shrink-0 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
             open ? "translate-x-0" : "translate-x-full",
           )}
         >
@@ -434,7 +442,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
       <div
         className={cn(
-          "fixed right-0 top-0 z-50 flex h-full transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
+          "fixed right-0 top-0 z-50 flex h-full shrink-0 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
           open ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -528,7 +536,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-3 py-4">
+          <nav className="flex-1 overflow-visible px-3 py-4">
             <div className="space-y-1">
               {currentCategory?.items.map((item) => (
                 <NavLeafItem

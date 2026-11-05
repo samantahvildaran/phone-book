@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   contactsApi,
+  normalizeSmsMobile,
   smsApi,
   type Contact,
   type ContactsMeta,
@@ -34,8 +35,26 @@ function getFullName(contact: Contact) {
   return [contact.first_name, contact.last_name].filter(Boolean).join(" ");
 }
 
+/**
+ * Quick-create numbers are dial-ready for Asterisk: 9 (outbound access) + 09xxxxxxxxx.
+ * Never drop this access prefix while saving a customer; SMS strips it separately.
+ */
+function normalizeCustomerMobileInput(value: string) {
+  const digits = value
+    .trim()
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[\s\-()]/g, "");
+
+  if (/^909[0-9]{9}$/.test(digits)) return digits;
+  if (/^09[0-9]{9}$/.test(digits)) return `9${digits}`;
+  if (/^9[0-9]{9}$/.test(digits)) return `90${digits}`;
+
+  return digits;
+}
+
 function isValidMobile(value: string) {
-  return /^09[0-9]{9}$/.test(value);
+  return /^909[0-9]{9}$/.test(normalizeCustomerMobileInput(value));
 }
 
 function normalizePhone(value?: string | null) {
@@ -155,7 +174,7 @@ export default function ContactsListPage() {
     };
 
     const name = quickName.trim();
-    const mobile = quickMobile.trim();
+    const mobile = normalizeCustomerMobileInput(quickMobile);
 
     if (!name) {
       errors.name = "نام مشتری الزامی است.";
@@ -164,7 +183,7 @@ export default function ContactsListPage() {
     if (!mobile) {
       errors.mobile = "شماره همراه الزامی است.";
     } else if (!isValidMobile(mobile)) {
-      errors.mobile = "شماره همراه معتبر نیست. مثال: 09120000000";
+      errors.mobile = "شماره همراه معتبر نیست. مثال شماره با پیش‌شماره Asterisk: 909120000000";
     }
 
     setQuickErrors(errors);
@@ -187,7 +206,7 @@ export default function ContactsListPage() {
     try {
       await contactsApi.quickCreate({
         first_name: quickName.trim(),
-        mobile: quickMobile.trim(),
+        mobile: normalizeCustomerMobileInput(quickMobile),
       });
 
       toast.success("مشتری با موفقیت ثبت شد.");
@@ -272,6 +291,14 @@ export default function ContactsListPage() {
       return;
     }
 
+    const mobile = normalizeSmsMobile(smsContact.mobile);
+
+    if (!/^09[0-9]{9}$/.test(mobile)) {
+      setSmsError("شماره همراه مشتری معتبر نیست.");
+      toast.error("شماره همراه مشتری معتبر نیست.");
+      return;
+    }
+
     if (!smsMessage.trim()) {
       setSmsError("متن پیامک الزامی است.");
       toast.error("متن پیامک الزامی است.");
@@ -294,6 +321,15 @@ export default function ContactsListPage() {
       return;
     }
 
+    const mobile = normalizeSmsMobile(smsContact.mobile);
+
+    if (!/^09[0-9]{9}$/.test(mobile)) {
+      setSmsError("شماره همراه مشتری معتبر نیست.");
+      toast.error("شماره همراه مشتری معتبر نیست.");
+      setSmsConfirmOpen(false);
+      return;
+    }
+
     if (!smsMessage.trim()) {
       setSmsError("متن پیامک الزامی است.");
       toast.error("متن پیامک الزامی است.");
@@ -306,7 +342,7 @@ export default function ContactsListPage() {
     try {
       await smsApi.send({
         customer_id: smsContact.id,
-        mobile: smsContact.mobile,
+        mobile,
         message: smsMessage.trim(),
       });
 
@@ -647,7 +683,7 @@ export default function ContactsListPage() {
               <div className="space-y-4 p-4">
                 <TextInput
                   label="شماره همراه"
-                  value={smsContact.mobile || ""}
+                  value={normalizeSmsMobile(smsContact.mobile || "")}
                   readOnly
                   dir="ltr"
                   className="bg-gray-100 text-left dark:bg-[#0a0a0a]"
@@ -714,11 +750,10 @@ export default function ContactsListPage() {
         title="حذف مشتری"
         message={
           deleteTarget
-            ? `آیا از حذف مشتری «${
-                getFullName(deleteTarget) ||
-                deleteTarget.mobile ||
-                deleteTarget.id
-              }» مطمئن هستید؟ این عملیات قابل بازگشت نیست.`
+            ? `آیا از حذف مشتری «${getFullName(deleteTarget) ||
+            deleteTarget.mobile ||
+            deleteTarget.id
+            }» مطمئن هستید؟ این عملیات قابل بازگشت نیست.`
             : ""
         }
         confirmText="حذف مشتری"
@@ -734,9 +769,8 @@ export default function ContactsListPage() {
         title="تایید ارسال پیامک"
         message={
           smsContact
-            ? `آیا از ارسال پیامک به «${
-                getFullName(smsContact) || smsContact.mobile || smsContact.id
-              }» مطمئن هستید؟`
+            ? `آیا از ارسال پیامک به «${getFullName(smsContact) || smsContact.mobile || smsContact.id
+            }» مطمئن هستید؟`
             : "آیا از ارسال این پیامک مطمئن هستید؟"
         }
         confirmText="ارسال پیامک"

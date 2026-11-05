@@ -43,6 +43,10 @@ return [
 
     'sms' => [
         'enabled' => (bool) env('SMS_ENABLED', false),
+        'base_url' => rtrim(env('SMS_API_BASE_URL', ''), '/'),
+        'token' => env('SMS_API_TOKEN'),
+        'source_address' => env('SMS_SOURCE_ADDRESS'),
+        'timeout' => (int) env('SMS_API_TIMEOUT', 15),
     ],
 
 ];

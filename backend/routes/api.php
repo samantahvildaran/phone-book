@@ -48,8 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/call', [VoipController::class, 'call']);
   });
 
-  if (config('services.sms.enabled')) {
-    Route::prefix('sms')->group(function () {
+  Route::prefix('sms')->group(function () {
       Route::get('/logs', [SmsController::class, 'logs']);
       Route::post('/send', [SmsController::class, 'send']);
 
@@ -58,6 +57,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
       Route::post('/bulk-send', [SmsController::class, 'bulkSend']);
       Route::get('/campaigns', [SmsController::class, 'campaigns']);
-    });
-  }
+      Route::post('/test-connection', [SmsController::class, 'testConnection']);
+  });
 });

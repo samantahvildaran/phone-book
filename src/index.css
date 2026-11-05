@@ -41,12 +41,19 @@
 @layer base {
   html {
     direction: rtl;
+    height: 100%;
   }
 
   body {
     margin: 0;
+    height: 100%;
+    overflow: hidden;
     font-family: var(--font-iranyekan);
     @apply bg-gray-50 text-gray-900 antialiased dark:bg-[#0a0a0a] dark:text-white;
+  }
+
+  #root {
+    height: 100%;
   }
 
   * {

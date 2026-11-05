@@ -19,13 +19,65 @@ class SendSmsRequest extends FormRequest
         : null,
 
       'mobile' => $this->filled('mobile')
-        ? trim((string) $this->input('mobile'))
+        ? $this->normalizeMobile((string) $this->input('mobile'))
         : null,
 
       'message' => $this->filled('message')
         ? trim((string) $this->input('message'))
         : null,
     ]);
+  }
+
+  private function normalizeMobile(string $mobile): string
+  {
+    $mobile = trim($mobile);
+
+    $mobile = strtr($mobile, [
+      '۰' => '0',
+      '۱' => '1',
+      '۲' => '2',
+      '۳' => '3',
+      '۴' => '4',
+      '۵' => '5',
+      '۶' => '6',
+      '۷' => '7',
+      '۸' => '8',
+      '۹' => '9',
+      '٠' => '0',
+      '١' => '1',
+      '٢' => '2',
+      '٣' => '3',
+      '٤' => '4',
+      '٥' => '5',
+      '٦' => '6',
+      '٧' => '7',
+      '٨' => '8',
+      '٩' => '9',
+    ]);
+
+    $mobile = preg_replace('/\D+/', '', $mobile) ?? $mobile;
+
+    // +98 / 98 / 0098 -> 09xxxxxxxxx
+    if (preg_match('/^989\d{9}$/', $mobile)) {
+      return '0' . substr($mobile, 2);
+    }
+
+    if (preg_match('/^00989\d{9}$/', $mobile)) {
+      return '0' . substr($mobile, 4);
+    }
+
+    // Legacy stored format:
+    // 909107860475 -> 09107860475
+    if (preg_match('/^9\d{11}$/', $mobile)) {
+      return substr($mobile, 1);
+    }
+
+    // 9xxxxxxxxx -> 09xxxxxxxxx
+    if (preg_match('/^9\d{9}$/', $mobile)) {
+      return '0' . $mobile;
+    }
+
+    return $mobile;
   }
 
   public function rules(): array
@@ -45,7 +97,7 @@ class SendSmsRequest extends FormRequest
 
       'mobile.required' => 'شماره همراه الزامی است.',
       'mobile.string' => 'شماره همراه معتبر نیست.',
-      'mobile.regex' => 'شماره همراه معتبر نیست. مثال: 09120000000',
+      'mobile.regex' => 'شماره همراه باید ۱۱ رقم و با 09 شروع شود (مثال: 09120000000).',
 
       'message.required' => 'متن پیامک الزامی است.',
       'message.string' => 'متن پیامک معتبر نیست.',

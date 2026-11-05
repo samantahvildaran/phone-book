@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateCustomerCaseRequest;
 use App\Http\Resources\CustomerCaseResource;
 use App\Models\CustomerCase;
 use App\Models\Service;
+use App\Services\CaseFinalizationSmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -128,7 +129,7 @@ class CustomerCaseController extends Controller
     ]);
   }
 
-  public function store(StoreCustomerCaseRequest $request): JsonResponse
+  public function store(StoreCustomerCaseRequest $request, CaseFinalizationSmsService $finalizationSms): JsonResponse
   {
     $validated = $request->validated();
     $serviceIds = $this->normalizedServiceIds($validated['service_ids'] ?? []);
@@ -162,6 +163,9 @@ class CustomerCaseController extends Controller
     });
 
     $this->loadCaseRelations($customerCase);
+    if ($customerCase->isFinal()) {
+      $finalizationSms->send($customerCase);
+    }
 
     return response()->json([
       'success' => true,
@@ -217,7 +221,7 @@ class CustomerCaseController extends Controller
     ]);
   }
 
-  public function finalize(Request $request, CustomerCase $customerCase): JsonResponse
+  public function finalize(Request $request, CustomerCase $customerCase, CaseFinalizationSmsService $finalizationSms): JsonResponse
   {
     if ($customerCase->isFinal()) {
       return response()->json([
@@ -239,6 +243,7 @@ class CustomerCaseController extends Controller
 
     $customerCase = $customerCase->fresh();
     $this->loadCaseRelations($customerCase);
+    $finalizationSms->send($customerCase);
 
     return response()->json([
       'success' => true,

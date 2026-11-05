@@ -18,6 +18,9 @@ class SmsLog extends Model
     'status',
     'provider',
     'provider_message_id',
+    'provider_error_code',
+    'provider_error',
+    'event_key',
     'sent_by',
     'sent_at',
   ];

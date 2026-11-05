@@ -10,9 +10,12 @@ use App\Models\Customer;
 use App\Models\SmsCampaign;
 use App\Models\SmsLog;
 use App\Models\SmsSetting;
+use App\Services\WelcomeSmsService;
+use App\Services\SmsHubService;
+use App\Services\SmsHubException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class SmsController extends Controller
@@ -40,6 +43,9 @@ class SmsController extends Controller
           ->orWhere('message', 'like', "%{$search}%")
           ->orWhere('status', 'like', "%{$search}%")
           ->orWhere('provider', 'like', "%{$search}%")
+          ->orWhere('provider_error', 'like', "%{$search}%")
+          ->orWhere('provider_error_code', 'like', "%{$search}%")
+          ->orWhere('provider_message_id', 'like', "%{$search}%")
           ->orWhere('sms_type', 'like', "%{$search}%")
           ->orWhereHas('customer', function ($customerQuery) use ($search) {
             $customerQuery
@@ -73,6 +79,8 @@ class SmsController extends Controller
           'status' => $item->status,
           'provider' => $item->provider,
           'provider_message_id' => $item->provider_message_id,
+          'provider_error_code' => $item->provider_error_code,
+          'provider_error' => $item->provider_error,
           'sent_by' => $item->sent_by,
           'sent_at' => optional($item->sent_at)?->toDateTimeString(),
           'created_at' => optional($item->created_at)?->toDateTimeString(),
@@ -108,140 +116,174 @@ class SmsController extends Controller
     ]);
   }
 
-  public function send(SendSmsRequest $request): JsonResponse
+  public function send(SendSmsRequest $request, SmsHubService $provider): JsonResponse
   {
+    $mobile = SmsHubService::normalizeMobile((string) $request->input('mobile'));
+    $message = SmsHubService::withRequiredFooter((string) $request->input('message'));
     $customerId = $request->input('customer_id');
-    $mobile = $request->input('mobile');
-    $message = $request->input('message');
-
-    if ($customerId) {
-      $customer = Customer::query()->find($customerId);
-
-      if (!$customer) {
-        return response()->json([
-          'success' => false,
-          'message' => 'مشتری انتخاب‌شده یافت نشد.',
-        ], 422);
-      }
-
-      if ($customer->mobile !== $mobile) {
-        return response()->json([
-          'success' => false,
-          'message' => 'شماره همراه ارسالی با شماره مشتری مطابقت ندارد.',
-        ], 422);
-      }
+    $customer = $customerId ? Customer::query()->find($customerId) : null;
+    if ($customerId && (!$customer || SmsHubService::normalizeMobile((string) $customer->mobile) !== $mobile)) {
+      return response()->json(['success' => false, 'message' => 'شماره گیرنده با شماره مشتری مطابقت ندارد.'], 422);
     }
-
-    $smsLog = SmsLog::query()->create([
-      'customer_id' => $customerId,
-      'campaign_id' => null,
-      'mobile' => $mobile,
-      'message' => $message,
-      'sms_type' => 'manual',
-      'status' => 'pending',
-      'provider' => 'mock',
-      'provider_message_id' => null,
-      'sent_by' => auth()->id(),
-      'sent_at' => null,
-    ]);
-
+    $settings = $this->getSettings();
+    $vars = [...WelcomeSmsService::customerVariables($customer, $mobile), 'message' => $message];
+    $log = $this->createSmsLog($mobile, $message, 'manual', $customerId, null, auth()->id());
     try {
-      if (str_contains(mb_strtolower($message), 'fail-test')) {
-        throw new \RuntimeException('خطای تستی ارسال پیامک');
-      }
-
-      $providerMessageId = 'mock-' . $smsLog->id . '-' . now()->timestamp;
-
-      $smsLog->update([
-        'status' => 'sent',
-        'provider' => 'mock',
-        'provider_message_id' => $providerMessageId,
-        'sent_at' => now(),
-      ]);
-
-      return response()->json([
-        'success' => true,
-        'message' => 'پیامک با موفقیت ارسال شد.',
-        'data' => [
-          'id' => $smsLog->id,
-          'customer_id' => $smsLog->customer_id,
-          'campaign_id' => $smsLog->campaign_id,
-          'mobile' => $smsLog->mobile,
-          'message' => $smsLog->message,
-          'sms_type' => $smsLog->sms_type,
-          'status' => $smsLog->status,
-          'provider' => $smsLog->provider,
-          'provider_message_id' => $smsLog->provider_message_id,
-          'sent_by' => $smsLog->sent_by,
-          'sent_at' => optional($smsLog->sent_at)?->toDateTimeString(),
-          'created_at' => optional($smsLog->created_at)?->toDateTimeString(),
-        ],
-      ]);
-    } catch (Throwable $exception) {
-      $smsLog->update([
-        'status' => 'failed',
-        'provider' => 'mock',
-        'provider_message_id' => null,
-        'sent_at' => null,
-      ]);
-
-      return response()->json([
-        'success' => false,
-        'message' => $exception->getMessage() ?: 'ارسال پیامک انجام نشد.',
-      ], 500);
+      $id = $provider->send($settings, 'manual', $mobile, $message, $vars);
+      $log->update(['status' => 'sent', 'provider_message_id' => $id, 'sent_at' => now()]);
+      $modeLabel = (string) ($settings->sms_mode ?? 'pattern') === 'direct' ? 'مستقیم' : 'پترنی';
+      return response()->json(['success' => true, 'message' => "درخواست ارسال {$modeLabel} در 1b1 ثبت شد.", 'data' => [
+        'id' => $log->id, 'provider_message_id' => $id, 'status' => 'sent',
+      ]]);
+    } catch (Throwable $e) {
+      $this->failSmsLog($log, $e);
+      return $this->sendErrorResponse($e);
     }
   }
 
   public function settings(): JsonResponse
   {
-    $settings = SmsSetting::query()->first();
-
-    if (!$settings) {
-      $settings = SmsSetting::query()->create([
-        'welcome_sms_enabled' => false,
-        'after_call_sms_enabled' => false,
-        'pattern_code' => null,
-        'updated_by' => auth()->id(),
-      ]);
-    }
-
     return response()->json([
       'success' => true,
-      'message' => 'تنظیمات پیامک با موفقیت دریافت شد.',
-      'data' => [
-        'welcome_sms_enabled' => (bool) $settings->welcome_sms_enabled,
-        'after_call_sms_enabled' => (bool) $settings->after_call_sms_enabled,
-        'pattern_code' => $settings->pattern_code,
-      ],
+      'message' => 'تنظیمات پیامک دریافت شد.',
+      'data' => $this->settingsPayload($this->getSettings()),
     ]);
   }
 
   public function updateSettings(UpdateSmsSettingsRequest $request): JsonResponse
   {
-    $settings = SmsSetting::query()->first();
-
-    if (!$settings) {
-      $settings = new SmsSetting();
+    $settings = $this->getSettings();
+    $fields = $request->safe()->only([
+      'sms_enabled', 'sms_mode', 'welcome_sms_enabled', 'welcome_sms_template', 'direct_welcome_sms_template',
+      'after_call_sms_enabled', 'after_call_sms_template', 'direct_after_call_sms_template',
+      'api_username', 'api_token', 'api_base_url', 'api_timeout', 'source_address_mode', 'source_address',
+      'public_source_address', 'dedicated_source_address',
+      'welcome_pattern_code', 'welcome_pattern_variables',
+      'after_call_pattern_code', 'after_call_pattern_variables',
+      'manual_pattern_code', 'manual_pattern_variables',
+      'campaign_pattern_code', 'campaign_pattern_variables',
+    ]);
+    // A blank password on PUT deliberately means KEEP the previously stored password.
+    if ($request->filled('api_password')) {
+      $fields['api_password'] = $request->input('api_password');
     }
+    if ($request->filled('api_token')) {
+      $fields['api_token'] = $request->input('api_token');
+    } else {
+      unset($fields['api_token']);
+    }
+    $settings->fill($fields);
+    $settings->updated_by = auth()->id();
+    $settings->save();
+    return response()->json([
+      'success' => true, 'message' => 'تنظیمات 1b1 ذخیره شد.',
+      'data' => $this->settingsPayload($settings),
+    ]);
+  }
 
-    $settings->fill([
-      'welcome_sms_enabled' => $request->boolean('welcome_sms_enabled'),
-      'after_call_sms_enabled' => $request->boolean('after_call_sms_enabled'),
-      'pattern_code' => $request->input('pattern_code'),
+  public function testConnection(SmsHubService $provider): JsonResponse
+  {
+    try {
+      $credit = $provider->checkConnection($this->getSettings());
+      return response()->json([
+        'success' => true,
+        'message' => 'ارتباط با 1b1 برقرار است. اعتبار اعلام‌شده: ' . $credit,
+        'data' => ['credit' => $credit],
+      ]);
+    } catch (Throwable $e) {
+      return $this->sendErrorResponse($e);
+    }
+  }
+
+  private function getSettings(): SmsSetting
+  {
+    return SmsSetting::query()->first() ?: SmsSetting::query()->create([
+      'sms_enabled' => false,
+      'sms_mode' => 'direct',
+      'welcome_sms_enabled' => false,
+      'welcome_sms_template' => '',
+      'direct_welcome_sms_template' => '',
+      'after_call_sms_enabled' => false,
+      'after_call_sms_template' => '',
+      'direct_after_call_sms_template' => '',
+      'api_base_url' => SmsHubService::DEFAULT_BASE_URL,
+      'api_timeout' => 15,
+      'source_address_mode' => 'default',
+      'source_address' => (string) config('services.sms.source_address', ''),
+      'public_source_address' => (string) config('services.sms.source_address', ''),
+      'dedicated_source_address' => '',
+      'welcome_pattern_variables' => '',
+      'after_call_pattern_variables' => '',
+      'manual_pattern_variables' => 'message',
+      'campaign_pattern_variables' => 'message',
       'updated_by' => auth()->id(),
     ]);
+  }
 
-    $settings->save();
+  private function settingsPayload(SmsSetting $settings): array
+  {
+    $data = [
+      'sms_enabled' => (bool) $settings->sms_enabled,
+      'sms_mode' => $settings->sms_mode ?: 'direct',
+      'welcome_sms_enabled' => (bool) $settings->welcome_sms_enabled,
+      'welcome_sms_template' => (string) ($settings->welcome_sms_template ?: ''),
+      'direct_welcome_sms_template' => (string) ($settings->direct_welcome_sms_template ?: ''),
+      'after_call_sms_enabled' => (bool) $settings->after_call_sms_enabled,
+      'after_call_sms_template' => (string) ($settings->after_call_sms_template ?: ''),
+      'direct_after_call_sms_template' => (string) ($settings->direct_after_call_sms_template ?: ''),
+      'api_username' => $settings->api_username ?: '',
+      'api_token' => '',
+      'has_api_token' => (bool) $settings->api_token,
+      'api_password' => '', // Never send a secret to the browser.
+      'has_api_password' => (bool) $settings->api_password,
+      'api_base_url' => $settings->api_base_url ?: SmsHubService::DEFAULT_BASE_URL,
+      'api_timeout' => (int) ($settings->api_timeout ?: 15),
+      'source_address_mode' => in_array((string) $settings->source_address_mode, ['default', 'custom'], true)
+        ? (string) $settings->source_address_mode
+        : ((string) ($settings->source_address ?? '') !== '' ? 'custom' : 'default'),
+      'source_address' => (string) ($settings->source_address ?: config('services.sms.source_address', '')),
+      'public_source_address' => (string) ($settings->public_source_address ?: ($settings->source_address ?: config('services.sms.source_address', ''))),
+      'dedicated_source_address' => (string) ($settings->dedicated_source_address ?: ''),
+    ];
+    foreach (['welcome', 'after_call', 'manual', 'campaign'] as $kind) {
+      $data[$kind . '_pattern_code'] = $settings->{$kind . '_pattern_code'} ?: '';
+      $data[$kind . '_pattern_variables'] = (string) ($settings->{$kind . '_pattern_variables'} ?: '');
+    }
+    return $data;
+  }
 
-    return response()->json([
-      'success' => true,
-      'message' => 'تنظیمات پیامک با موفقیت ذخیره شد.',
-      'data' => [
-        'welcome_sms_enabled' => (bool) $settings->welcome_sms_enabled,
-        'after_call_sms_enabled' => (bool) $settings->after_call_sms_enabled,
-        'pattern_code' => $settings->pattern_code,
-      ],
+  private function createSmsLog(string $mobile, string $message, string $type, ?int $customerId, ?int $campaignId, ?int $senderId): SmsLog
+  {
+    return SmsLog::query()->create([
+      'mobile' => $mobile, 'message' => $message,
+      'customer_id' => $customerId, 'campaign_id' => $campaignId,
+      'sms_type' => $type, 'status' => 'pending',
+      'provider' => '1b1', 'sent_by' => $senderId,
     ]);
+  }
+
+  private function failSmsLog(SmsLog $log, Throwable $e): void
+  {
+    $log->update([
+      'status' => 'failed', 'provider_message_id' => null, 'sent_at' => null,
+      'provider_error' => $e->getMessage(),
+      'provider_error_code' => $e instanceof SmsHubException ? $e->providerCode : null,
+    ]);
+    Log::warning('1b1 SMS request failed', [
+      'sms_log_id' => $log->id,
+      'error' => $e->getMessage(),
+      'provider_code' => $e instanceof SmsHubException ? $e->providerCode : null,
+    ]);
+  }
+
+  private function sendErrorResponse(Throwable $e): JsonResponse
+  {
+    $exception = $e instanceof SmsHubException ? $e : null;
+    return response()->json([
+      'success' => false,
+      'message' => $exception?->getMessage() ?: 'ارسال پیامک به دلیل خطای داخلی انجام نشد.',
+      'details' => $exception?->details(),
+    ], $exception?->clientStatus ?? 500);
   }
 
   public function campaigns(): JsonResponse
@@ -278,115 +320,62 @@ class SmsController extends Controller
     ]);
   }
 
-  public function bulkSend(BulkSendSmsRequest $request): JsonResponse
+  public function bulkSend(BulkSendSmsRequest $request, SmsHubService $provider): JsonResponse
   {
-    $targetGroup = $request->input('target_group');
-    $message = $request->input('message');
-
+    $targetGroup = (string) $request->input('target_group');
+    $message = SmsHubService::withRequiredFooter((string) $request->input('message'));
     $customers = $this->resolveCustomersByTargetGroup($targetGroup);
-
     if ($customers->isEmpty()) {
-      return response()->json([
-        'success' => false,
-        'message' => 'مشتری واجد شرایطی برای این گروه یافت نشد.',
-      ], 422);
+      return response()->json(['success' => false, 'message' => 'مشتری واجد شرایطی برای این گروه یافت نشد.'], 422);
     }
-
+    $settings = $this->getSettings();
+    if (!$settings->sms_enabled) {
+      return response()->json(['success' => false, 'message' => 'ارسال پیامک غیرفعال است یا تنظیمات روش ارسال کامل نشده است.'], 422);
+    }
     $campaign = SmsCampaign::query()->create([
-      'target_group' => $targetGroup,
-      'message' => $message,
-      'status' => 'pending',
-      'total_recipients' => $customers->count(),
-      'sent_count' => 0,
-      'failed_count' => 0,
-      'sent_by' => auth()->id(),
-      'sent_at' => null,
+      'target_group' => $targetGroup, 'message' => $message,
+      'status' => 'pending', 'total_recipients' => $customers->count(),
+      'sent_count' => 0, 'failed_count' => 0,
+      'sent_by' => auth()->id(), 'sent_at' => null,
     ]);
-
-    $sentCount = 0;
-    $failedCount = 0;
-
-    DB::beginTransaction();
-
-    try {
-      foreach ($customers as $customer) {
-        $smsLog = SmsLog::query()->create([
-          'customer_id' => $customer->id,
-          'campaign_id' => $campaign->id,
-          'mobile' => $customer->mobile,
-          'message' => $message,
-          'sms_type' => 'campaign',
-          'status' => 'pending',
-          'provider' => 'mock',
-          'provider_message_id' => null,
-          'sent_by' => auth()->id(),
-          'sent_at' => null,
-        ]);
-
-        try {
-          if (str_contains(mb_strtolower($message), 'fail-test')) {
-            throw new \RuntimeException('خطای تستی ارسال پیامک');
-          }
-
-          $providerMessageId = 'mock-campaign-' . $campaign->id . '-' . $smsLog->id . '-' . now()->timestamp;
-
-          $smsLog->update([
-            'status' => 'sent',
-            'provider' => 'mock',
-            'provider_message_id' => $providerMessageId,
-            'sent_at' => now(),
-          ]);
-
-          $sentCount++;
-        } catch (Throwable $exception) {
-          $smsLog->update([
-            'status' => 'failed',
-            'provider' => 'mock',
-            'provider_message_id' => null,
-            'sent_at' => null,
-          ]);
-
-          $failedCount++;
-        }
-      }
-
-      $campaign->update([
-        'status' => $sentCount > 0 ? 'sent' : 'failed',
-        'sent_count' => $sentCount,
-        'failed_count' => $failedCount,
-        'sent_at' => now(),
-      ]);
-
-      DB::commit();
-
-      return response()->json([
-        'success' => true,
-        'message' => 'ارسال گروهی پیامک با موفقیت انجام شد.',
-        'data' => [
-          'campaign_id' => $campaign->id,
-          'target_group' => $campaign->target_group,
-          'status' => $campaign->status,
-          'total_recipients' => $campaign->total_recipients,
-          'sent_count' => $campaign->sent_count,
-          'failed_count' => $campaign->failed_count,
-          'sent_at' => optional($campaign->sent_at)?->toDateTimeString(),
-        ],
-      ]);
-    } catch (Throwable $exception) {
-      DB::rollBack();
-
-      $campaign->update([
-        'status' => 'failed',
-        'sent_count' => 0,
-        'failed_count' => $campaign->total_recipients,
-        'sent_at' => null,
-      ]);
-
-      return response()->json([
-        'success' => false,
-        'message' => $exception->getMessage() ?: 'ارسال گروهی انجام نشد.',
-      ], 500);
+    $sent = 0;
+    $failed = 0;
+    $failures = [];
+    $logs = [];
+    $mobiles = [];
+    foreach ($customers as $customer) {
+      $mobile = SmsHubService::normalizeMobile((string) $customer->mobile);
+      $mobiles[] = $mobile;
+      $logs[] = [$this->createSmsLog($mobile, $message, 'campaign', $customer->id, $campaign->id, auth()->id()), $mobile];
     }
+    try {
+      $ids = $provider->sendBulk($settings, $mobiles, $message);
+      foreach ($logs as $index => [$log, $mobile]) {
+        $log->update(['status' => 'sent', 'provider_message_id' => $ids[$index] ?? ($ids[0] ?? null), 'sent_at' => now()]);
+        $sent++;
+      }
+    } catch (Throwable $e) {
+      foreach ($logs as [$log, $mobile]) {
+        $this->failSmsLog($log, $e);
+        $failed++;
+        if (count($failures) < 10) $failures[] = ['mobile' => $mobile, 'message' => $e->getMessage(), 'provider_code' => $e instanceof SmsHubException ? $e->providerCode : null];
+      }
+    }
+    $campaign->update([
+      'status' => $sent > 0 ? 'sent' : 'failed',
+      'sent_count' => $sent, 'failed_count' => $failed, 'sent_at' => now(),
+    ]);
+    $summary = "ارسال گروهی: {$sent} موفق، {$failed} ناموفق از {$customers->count()} گیرنده.";
+    return response()->json([
+      'success' => $failed === 0,
+      'message' => $summary . ($failures ? ' علت اولین خطا: ' . $failures[0]['message'] : ''),
+      'errors' => $failures,
+      'data' => [
+        'campaign_id' => $campaign->id, 'status' => $campaign->status,
+        'target_group' => $targetGroup, 'total_recipients' => $customers->count(),
+        'sent_count' => $sent, 'failed_count' => $failed,
+      ],
+    ], $sent > 0 || $failed === 0 ? 200 : 422);
   }
 
   private function resolveCustomersByTargetGroup(string $targetGroup)

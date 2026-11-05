@@ -65,9 +65,33 @@ apiClient.interceptors.response.use(
 );
 
 export type SmsSettingsData = {
+  sms_enabled: boolean;
+  sms_mode: "pattern" | "direct";
   welcome_sms_enabled: boolean;
+  welcome_sms_template: string;
+  direct_welcome_sms_template: string;
   after_call_sms_enabled: boolean;
-  pattern_code: string;
+  after_call_sms_template: string;
+  direct_after_call_sms_template: string;
+  api_base_url: string;
+  api_username: string;
+  api_token: string;
+  api_password: string;
+  has_api_token?: boolean;
+  has_api_password?: boolean;
+  api_timeout: number;
+  source_address_mode: "default" | "custom";
+  source_address: string;
+  public_source_address: string;
+  dedicated_source_address: string;
+  welcome_pattern_code: string;
+  welcome_pattern_variables: string;
+  after_call_pattern_code: string;
+  after_call_pattern_variables: string;
+  manual_pattern_code: string;
+  manual_pattern_variables: string;
+  campaign_pattern_code: string;
+  campaign_pattern_variables: string;
 };
 
 export type SmsSettingsResponse = {
@@ -91,6 +115,7 @@ export type SmsBulkSendPayload = {
 export type SmsBulkSendResponse = {
   success: boolean;
   message: string;
+  errors?: { mobile: string; message: string; provider_code?: string | null }[];
   data?: {
     campaign_id?: number;
     target_group?: SmsCampaignTargetGroup | string;
@@ -333,6 +358,8 @@ export type SmsLog = {
   status?: string | null;
   provider?: string | null;
   provider_message_id?: string | null;
+  provider_error_code?: string | null;
+  provider_error?: string | null;
   sent_by?: number | null;
   sent_at?: string | null;
   created_at?: string | null;
@@ -439,6 +466,31 @@ export type IncomingCallResponse = {
   data: IncomingCallData | null;
 };
 
+export function normalizeSmsMobile(value: string) {
+  const normalizedDigits = value
+    .trim()
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/\D/g, "");
+
+  if (/^989\d{9}$/.test(normalizedDigits)) {
+    return `0${normalizedDigits.slice(2)}`;
+  }
+
+  if (/^00989\d{9}$/.test(normalizedDigits)) {
+    return `0${normalizedDigits.slice(4)}`;
+  }
+
+  if (/^9\d{11}$/.test(normalizedDigits)) {
+    return normalizedDigits.slice(1);
+  }
+
+  if (/^9\d{9}$/.test(normalizedDigits)) {
+    return `0${normalizedDigits}`;
+  }
+
+  return normalizedDigits;
+}
 export type SendSmsPayload = {
   mobile: string;
   message: string;
@@ -702,7 +754,7 @@ export const smsApi = {
   send: async (payload: SendSmsPayload) => {
     const response = await apiClient.post("/sms/send", {
       customer_id: payload.customer_id,
-      mobile: payload.mobile.trim(),
+      mobile: normalizeSmsMobile(payload.mobile),
       message: payload.message.trim(),
     });
 
@@ -716,11 +768,18 @@ export const smsApi = {
 
   updateSettings: async (payload: SmsSettingsData) => {
     const response = await apiClient.put<SmsSettingsResponse>("/sms/settings", {
-      welcome_sms_enabled: payload.welcome_sms_enabled,
-      after_call_sms_enabled: payload.after_call_sms_enabled,
-      pattern_code: payload.pattern_code?.trim() || "",
+      ...payload,
+      api_base_url: payload.api_base_url.trim(),
+      api_username: payload.api_username.trim(),
+      api_password: payload.api_password || "", // empty = keep the saved secret
+      api_timeout: payload.api_timeout || 15,
     });
 
+    return response.data;
+  },
+
+  testConnection: async () => {
+    const response = await apiClient.post<{success: boolean; message: string; data?: {credit: string}}>("/sms/test-connection");
     return response.data;
   },
 

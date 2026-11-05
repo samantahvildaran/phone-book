@@ -9,9 +9,12 @@ use App\Http\Requests\UpdateCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use App\Models\ServiceRequest;
+use App\Services\WelcomeSmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class CustomerController extends Controller
 {
@@ -101,6 +104,7 @@ class CustomerController extends Controller
         });
 
         $customer->load(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
+        $this->sendWelcomeSms($customer);
 
         return response()->json([
             'success' => true,
@@ -142,12 +146,26 @@ class CustomerController extends Controller
         });
 
         $customer->load(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
+        $this->sendWelcomeSms($customer);
 
         return response()->json([
             'success' => true,
             'message' => 'مشتری با موفقیت ثبت شد.',
             'data' => new CustomerResource($customer),
         ], 201);
+    }
+
+    private function sendWelcomeSms(Customer $customer): void
+    {
+        try {
+            app(WelcomeSmsService::class)->send($customer);
+        } catch (Throwable $exception) {
+            // A provider/database logging failure must not turn a successful registration into 500.
+            Log::error('Unexpected welcome SMS failure', [
+                'customer_id' => $customer->id,
+                'reason' => $exception->getMessage(),
+            ]);
+        }
     }
 
     public function show(Customer $customer): JsonResponse

@@ -125,6 +125,8 @@ export default function SmsLogsPage() {
         item.message?.toLowerCase().includes(q) ||
         item.status?.toLowerCase().includes(q) ||
         item.provider?.toLowerCase().includes(q) ||
+        item.provider_error?.toLowerCase().includes(q) ||
+        item.provider_error_code?.toLowerCase().includes(q) ||
         getCustomerName(item).toLowerCase().includes(q) ||
         getSenderName(item).toLowerCase().includes(q)
       );
@@ -223,7 +225,7 @@ export default function SmsLogsPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1200px] text-right">
+            <table className="w-full min-w-[1400px] text-right">
               <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 dark:border-[#1e1e1e]/50 dark:bg-[#111] dark:text-gray-400">
                 <tr>
                   <th className="px-4 py-3 font-semibold">مشتری</th>
@@ -231,6 +233,7 @@ export default function SmsLogsPage() {
                   <th className="px-4 py-3 font-semibold">متن پیام</th>
                   <th className="px-4 py-3 font-semibold">وضعیت</th>
                   <th className="px-4 py-3 font-semibold">سرویس‌دهنده</th>
+                  <th className="px-4 py-3 font-semibold">شناسه / خطای API</th>
                   <th className="px-4 py-3 font-semibold">ارسال‌کننده</th>
                   <th className="px-4 py-3 font-semibold">تاریخ ارسال</th>
                 </tr>
@@ -276,6 +279,14 @@ export default function SmsLogsPage() {
                       </div>
                     </td>
 
+                    <td className="max-w-[300px] px-4 py-3 text-xs text-gray-700 dark:text-gray-300">
+                      {item.provider_error ? (
+                        <div className="space-y-1 rounded-lg bg-red-50 p-2 text-red-700 dark:bg-red-950/30 dark:text-red-300">
+                          {item.provider_error_code && <div dir="ltr" className="text-left font-mono font-bold">API: {item.provider_error_code}</div>}
+                          <div className="whitespace-pre-wrap break-words">{item.provider_error}</div>
+                        </div>
+                      ) : item.provider_message_id ? <span dir="ltr" className="font-mono">{item.provider_message_id}</span> : "—"}
+                    </td>
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
                       {getSenderName(item)}
                     </td>

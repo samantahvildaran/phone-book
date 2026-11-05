@@ -19,7 +19,7 @@ class StoreCustomerRequest extends FormRequest
             'last_name' => $this->filled('last_name') ? trim((string) $this->input('last_name')) : null,
             'company' => $this->filled('company') ? trim((string) $this->input('company')) : null,
             'email' => $this->filled('email') ? trim((string) $this->input('email')) : null,
-            'mobile' => $this->filled('mobile') ? trim((string) $this->input('mobile')) : null,
+            'mobile' => $this->filled('mobile') ? $this->normalizeMobileForStorage((string) $this->input('mobile')) : null,
             'phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null,
             'acquaintance_type' => $this->filled('acquaintance_type') ? trim((string) $this->input('acquaintance_type')) : null,
             'national_code' => $this->filled('national_code') ? trim((string) $this->input('national_code')) : null,
@@ -33,6 +33,13 @@ class StoreCustomerRequest extends FormRequest
         ]);
     }
 
+    private function normalizeMobileForStorage(string $mobile): string
+    {
+        $mobile = strtr(trim($mobile), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9']);
+        $mobile = preg_replace('/\D+/', '', $mobile) ?? '';
+        return str_starts_with($mobile, '9') ? $mobile : '9' . $mobile;
+    }
+
     public function rules(): array
     {
         return [
@@ -40,7 +47,7 @@ class StoreCustomerRequest extends FormRequest
             'last_name' => ['nullable', 'string', 'max:100'],
             'company' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
-            'mobile' => ['required', 'string', 'max:20', 'regex:/^9\\d{0,19}$/', 'unique:customers,mobile'],
+            'mobile' => ['required', 'string', 'regex:/^9(?:\\d{9}|09\\d{9})$/', 'unique:customers,mobile'],
             'phone' => ['nullable', 'string', 'max:20'],
             'acquaintance_type' => ['nullable', 'string', 'max:255'],
             'national_code' => ['nullable', 'string', 'max:20', 'regex:/^\d+$/'],
@@ -71,7 +78,7 @@ class StoreCustomerRequest extends FormRequest
             'mobile.required' => 'شماره همراه الزامی است.',
             'mobile.string' => 'شماره همراه باید متنی باشد.',
             'mobile.max' => 'شماره همراه نباید بیشتر از ۲۰ کاراکتر باشد.',
-            'mobile.regex' => 'شماره همراه باید فقط شامل اعداد باشد و با 9 شروع شود.',
+            'mobile.regex' => 'شماره همراه باید ۱۰ رقم و با 9 شروع شود (مثال: 9120000000).',
             'mobile.unique' => 'این شماره همراه قبلاً ثبت شده است.',
             'phone.string' => 'شماره تلفن باید متنی باشد.',
             'phone.max' => 'شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.',

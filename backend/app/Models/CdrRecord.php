@@ -127,7 +127,7 @@ class CdrRecord extends Model
       'BUSY' => 'اشغال',
       'FAILED' => 'ناموفق',
       'CONGESTION' => 'اختلال شبکه',
-      default => $this->disposition,
+      default => (string) ($this->disposition ?? ''),
     };
   }
 
