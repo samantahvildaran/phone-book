@@ -22,3 +22,10 @@ backend/.env
 *.njsproj
 *.sln
 *.sw?
+
+# Local API documentation and build output
+/1b1/
+/dist/
+/outputs/
+/api.key
+/tmp_1b1.txt
