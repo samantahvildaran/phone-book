@@ -14,6 +14,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toJalaali } from "jalaali-js";
 import { casesApi, type CustomerCase } from "../../lib/api-client";
 import { useToast } from "../../components/ui/ToastProvider";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import { useUser } from "../../hooks/useUser";
 
 function toPersianDigits(value: string | number) {
@@ -156,6 +157,7 @@ export default function CaseDetailsPage() {
   const [item, setItem] = useState<CustomerCase | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<"finalize" | "delete" | null>(null);
   const [error, setError] = useState("");
 
   const loadCase = async () => {
@@ -186,48 +188,62 @@ export default function CaseDetailsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caseId]);
 
-  const finalizeCase = async () => {
+  const finalizeCase = () => {
     if (!item || item.status === "final") return;
 
-    if (
-      !window.confirm(
-        "ثبت نهایی غیرقابل بازگشت است. پس از آن این پرونده قابل ویرایش یا حذف نخواهد بود. ادامه می‌دهید؟",
-      )
-    ) {
-      return;
-    }
+    setConfirmAction("finalize");
+  };
+
+  const deleteCase = () => {
+    if (!item || (item.status === "final" && !hasPermission("delete-final-case"))) return;
+
+    setConfirmAction("delete");
+  };
+
+  const confirmCaseAction = async () => {
+    if (!item || !confirmAction) return;
+
+    const action = confirmAction;
 
     setActionLoading(true);
     try {
-      const response = await casesApi.finalize(item.id);
-      setItem(response.data);
-      toast.success(response.message);
+      if (action === "finalize") {
+        const response = await casesApi.finalize(item.id);
+        setItem(response.data);
+        toast.success(response.message);
+      } else {
+        await casesApi.remove(item.id);
+        toast.success(
+          item.status === "final" ? "پرونده نهایی حذف شد." : "پرونده موقت حذف شد.",
+        );
+        navigate("/cases", { replace: true });
+      }
+      setConfirmAction(null);
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "ثبت نهایی پرونده انجام نشد.",
+        err instanceof Error
+          ? err.message
+          : action === "finalize"
+            ? "ثبت نهایی پرونده انجام نشد."
+            : "حذف پرونده انجام نشد.",
       );
     } finally {
       setActionLoading(false);
     }
   };
 
-  const deleteCase = async () => {
-    if (!item || (item.status === "final" && !hasPermission("delete-final-case"))) return;
+  const confirmTitle = confirmAction === "finalize" ? "ثبت نهایی پرونده" : "حذف پرونده";
+  const confirmMessage =
+    confirmAction === "finalize"
+      ? "ثبت نهایی غیرقابل بازگشت است. پس از آن این پرونده قابل ویرایش یا حذف نخواهد بود. ادامه می‌دهید؟"
+      : item?.status === "final"
+        ? "پرونده نهایی حذف شود؟ این عملیات قابل بازگشت نیست."
+        : "پرونده موقت حذف شود؟ این عملیات قابل بازگشت نیست.";
+  const confirmText = confirmAction === "finalize" ? "ثبت نهایی" : "حذف پرونده";
+  const confirmVariant = confirmAction === "finalize" ? "warning" : "danger";
 
-    if (!window.confirm(item.status === "final" ? "پرونده نهایی حذف شود؟ این عملیات قابل بازگشت نیست." : "پرونده موقت حذف شود؟ این عملیات قابل بازگشت نیست.")) {
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      await casesApi.remove(item.id);
-      toast.success(item.status === "final" ? "پرونده نهایی حذف شد." : "پرونده موقت حذف شد.");
-      navigate("/cases", { replace: true });
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "حذف پرونده انجام نشد.");
-    } finally {
-      setActionLoading(false);
-    }
+  const closeConfirmDialog = () => {
+    if (!actionLoading) setConfirmAction(null);
   };
 
   if (loading) {
@@ -486,6 +502,17 @@ export default function CaseDetailsPage() {
           />
         </div>
       </Section>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmTitle}
+        message={confirmMessage}
+        confirmText={confirmText}
+        variant={confirmVariant}
+        loading={actionLoading}
+        onConfirm={() => void confirmCaseAction()}
+        onCancel={closeConfirmDialog}
+      />
     </main>
   );
 }
