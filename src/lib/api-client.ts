@@ -654,6 +654,18 @@ export const authApi = {
     return response.data;
   },
 
+  changePassword: async (payload: {
+    current_password: string;
+    new_password: string;
+    new_password_confirmation: string;
+  }) => {
+    const response = await apiClient.put<{ success: boolean; message: string }>(
+      "/auth/profile/password",
+      payload,
+    );
+    return response.data;
+  },
+
   logout: async () => {
     const response = await apiClient.post("/auth/logout");
     return response.data;

@@ -96,6 +96,41 @@ class AuthController extends Controller
     ]);
   }
 
+  public function changePassword(Request $request): JsonResponse
+  {
+    $data = $request->validate([
+      'current_password' => ['required', 'string', 'max:255'],
+      'new_password' => ['required', 'string', 'min:8', 'max:72', 'different:current_password'],
+      'new_password_confirmation' => ['required', 'same:new_password'],
+    ], [
+      'current_password.required' => 'رمز عبور فعلی را وارد کنید.',
+      'new_password.required' => 'رمز عبور جدید را وارد کنید.',
+      'new_password.min' => 'رمز عبور جدید باید حداقل ۸ کاراکتر باشد.',
+      'new_password.different' => 'رمز عبور جدید باید با رمز فعلی متفاوت باشد.',
+      'new_password_confirmation.required' => 'تکرار رمز عبور جدید را وارد کنید.',
+      'new_password_confirmation.same' => 'تکرار رمز عبور با رمز جدید یکسان نیست.',
+    ]);
+
+    $user = $request->user();
+
+    if (!Hash::check($data['current_password'], $user->password)) {
+      return response()->json([
+        'success' => false,
+        'message' => 'رمز عبور فعلی صحیح نیست.',
+      ], 422);
+    }
+
+    $user->update([
+      'password' => $data['new_password'],
+      'has_password' => true,
+    ]);
+
+    return response()->json([
+      'success' => true,
+      'message' => 'رمز عبور با موفقیت تغییر کرد.',
+    ]);
+  }
+
   public function logout(Request $request): JsonResponse
   {
     $request->user()?->currentAccessToken()?->delete();
