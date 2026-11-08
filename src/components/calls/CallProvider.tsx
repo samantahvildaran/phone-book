@@ -146,9 +146,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
             setIncoming(call);
             resetIncomingForm();
 
-            if (!call.customer) {
-              void loadServices();
-            }
+            void loadServices();
           }
         }
       } catch {
@@ -295,6 +293,53 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                     {incoming.customer.address}
                   </div>
                 )}
+
+                <MultiSelect
+                  label="خدمات تماس"
+                  value={selectedServiceIds}
+                  options={serviceOptions}
+                  onChange={setSelectedServiceIds}
+                  placeholder="انتخاب یک یا چند خدمت"
+                  searchPlaceholder="نام خدمت را جستجو کنید..."
+                  helper="برای ثبت درخواست، یک یا چند خدمت را انتخاب کنید."
+                  loading={servicesLoading}
+                  disabled={loading}
+                />
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!incoming.customer || selectedServiceIds.length === 0) {
+                      toast.error("حداقل یک خدمت را انتخاب کنید.");
+                      return;
+                    }
+
+                    setLoading(true);
+                    try {
+                      const response = await contactsApi.storeCallServices(
+                        incoming.customer.id,
+                        {
+                          mobile: incoming.number,
+                          incoming_call_id: incoming.unique_id,
+                          service_ids: selectedServiceIds.map(Number),
+                        },
+                      );
+                      setIncoming((call) =>
+                        call ? { ...call, customer: response.data } : call,
+                      );
+                      setSelectedServiceIds([]);
+                      toast.success(response.message || "خدمت ثبت شد.");
+                    } catch (error: unknown) {
+                      toast.error(error instanceof Error ? error.message : "ثبت خدمت انجام نشد.");
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  disabled={loading || servicesLoading || selectedServiceIds.length === 0}
+                  className="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
+                >
+                  ثبت خدمات تماس
+                </button>
               </div>
             ) : (
               <div className="mt-5 space-y-4">
@@ -327,10 +372,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                 </div>
 
                 <Textarea
-                  label="توضیحات"
+                  label="آدرس"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="توضیحات مربوط به مشتری یا درخواست او..."
+                  placeholder="آدرس مشتری..."
                   helper="اختیاری"
                   rows={3}
                   maxLength={5000}

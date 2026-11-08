@@ -199,6 +199,19 @@ export type Permission = {
   menus: string[];
 };
 
+export type ManagedUser = {
+  id: number;
+  name: string;
+  username: string;
+  mobile: string;
+  permissions: string[];
+};
+
+export type UsersResponse = {
+  data: ManagedUser[];
+  permissions: Record<string, string>;
+};
+
 export type AuthUser = {
   id: number;
   name: string;
@@ -703,6 +716,51 @@ export const contactsApi = {
 
   remove: async (id: number) => {
     const response = await apiClient.delete(`/customers/${id}`);
+    return response.data;
+  },
+
+  storeCallServices: async (
+    id: number,
+    payload: {
+      mobile: string;
+      incoming_call_id?: string | null;
+      service_ids: number[];
+    },
+  ) => {
+    const response = await apiClient.post<ContactResponse>(
+      `/customers/${id}/call-services`,
+      payload,
+    );
+    return response.data;
+  },
+};
+
+export const usersApi = {
+  list: async () => {
+    const response = await apiClient.get<UsersResponse>("/users");
+    return response.data;
+  },
+  create: async (payload: {
+    name: string;
+    username: string;
+    mobile: string;
+    password: string;
+    permissions: string[];
+  }) => {
+    const response = await apiClient.post<{ data: ManagedUser }>("/users", payload);
+    return response.data;
+  },
+  update: async (
+    id: number,
+    payload: {
+      name: string;
+      username: string;
+      mobile: string;
+      password?: string;
+      permissions: string[];
+    },
+  ) => {
+    const response = await apiClient.put<{ data: ManagedUser }>(`/users/${id}`, payload);
     return response.data;
   },
 };

@@ -24,6 +24,7 @@ import CasesListPage from "./pages/cases/CasesListPage";
 import CaseCreatePage from "./pages/cases/CaseCreatePage";
 import CaseDetailsPage from "./pages/cases/CaseDetailsPage";
 import CaseEditPage from "./pages/cases/CaseEditPage";
+import UserManagementPage from "./pages/UserManagementPage";
 
 export default function App() {
   return (
@@ -71,6 +72,7 @@ export default function App() {
           <Route path="/permissions" element={<PermissionsPage />} />
           <Route path="/settings" element={<SmsSettingsPage />} />
           <Route path="/sms/logs" element={<SmsLogsPage />} />
+          <Route path="/settings/users" element={<UserManagementPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

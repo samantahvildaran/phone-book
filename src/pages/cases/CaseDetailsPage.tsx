@@ -14,6 +14,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { toJalaali } from "jalaali-js";
 import { casesApi, type CustomerCase } from "../../lib/api-client";
 import { useToast } from "../../components/ui/ToastProvider";
+import { useUser } from "../../hooks/useUser";
 
 function toPersianDigits(value: string | number) {
   return String(value).replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)]);
@@ -149,6 +150,7 @@ export default function CaseDetailsPage() {
   const params = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { hasPermission } = useUser();
   const caseId = Number(params.id);
 
   const [item, setItem] = useState<CustomerCase | null>(null);
@@ -210,16 +212,16 @@ export default function CaseDetailsPage() {
   };
 
   const deleteCase = async () => {
-    if (!item || item.status === "final") return;
+    if (!item || (item.status === "final" && !hasPermission("delete-final-case"))) return;
 
-    if (!window.confirm("پرونده موقت حذف شود؟ این عملیات قابل بازگشت نیست.")) {
+    if (!window.confirm(item.status === "final" ? "پرونده نهایی حذف شود؟ این عملیات قابل بازگشت نیست." : "پرونده موقت حذف شود؟ این عملیات قابل بازگشت نیست.")) {
       return;
     }
 
     setActionLoading(true);
     try {
       await casesApi.remove(item.id);
-      toast.success("پرونده موقت حذف شد.");
+      toast.success(item.status === "final" ? "پرونده نهایی حذف شد." : "پرونده موقت حذف شد.");
       navigate("/cases", { replace: true });
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "حذف پرونده انجام نشد.");
@@ -306,6 +308,18 @@ export default function CaseDetailsPage() {
                   حذف
                 </button>
               </>
+            )}
+
+            {item.status === "final" && hasPermission("delete-final-case") && (
+              <button
+                type="button"
+                onClick={() => void deleteCase()}
+                disabled={actionLoading}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-600 disabled:opacity-60 dark:border-red-900/50 dark:bg-red-500/10 dark:text-red-400"
+              >
+                <Trash2 size={16} />
+                حذف پرونده نهایی
+              </button>
             )}
 
             <button

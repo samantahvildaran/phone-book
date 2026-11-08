@@ -9,6 +9,16 @@ class Permission extends Model
 {
   use HasFactory;
 
+  public const OPTIONS = [
+    'dashboard' => 'داشبورد و گزارش تماس‌ها',
+    'customers' => 'مشتریان، پرونده‌ها و تماس ورودی',
+    'services' => 'مدیریت فهرست خدمات',
+    'service-requests' => 'مدیریت درخواست‌های خدمات',
+    'sms' => 'ارسال پیامک به مشتری',
+    'settings' => 'تنظیمات، گزارش‌ها و ارسال گروهی پیامک',
+    'delete-final-case' => 'حذف پرونده نهایی',
+  ];
+
   protected $fillable = [
     'name',
     'menus',

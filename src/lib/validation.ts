@@ -42,7 +42,7 @@ export function mobile(
   return (value: any) => {
     if (!value) return null;
 
-    return /^(?:9\d{9}|09\d{9})$/.test(String(value).trim()) ? null : message;
+    return /^[0-9۰-۹٠-٩+\-()\s]+$/.test(String(value).trim()) ? null : message;
   };
 }
 

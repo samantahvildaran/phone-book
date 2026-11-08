@@ -5,6 +5,8 @@ type UseUserReturn = {
   user: AuthUser | null;
   permissionMenus: string[];
   loading: boolean;
+  isAdmin: boolean;
+  hasPermission: (permission: string) => boolean;
 };
 
 export function useUser(): UseUserReturn {
@@ -83,5 +85,8 @@ export function useUser(): UseUserReturn {
     user,
     permissionMenus,
     loading,
+    isAdmin: Boolean(user?.isAdmin),
+    hasPermission: (permission: string) =>
+      Boolean(user?.isAdmin) || permissionMenus.includes(permission),
   };
 }

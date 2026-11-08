@@ -12,6 +12,7 @@ use App\Services\CaseFinalizationSmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
 class CustomerCaseController extends Controller
@@ -254,15 +255,18 @@ class CustomerCaseController extends Controller
 
   public function destroy(CustomerCase $customerCase): JsonResponse
   {
-    if ($customerCase->isFinal()) {
-      return $this->immutableResponse();
+    if ($customerCase->isFinal() && Gate::denies('delete-final-case')) {
+      return response()->json([
+        'success' => false,
+        'message' => 'حذف پرونده نهایی فقط برای کاربران مجاز امکان‌پذیر است.',
+      ], 403);
     }
 
     $customerCase->delete();
 
     return response()->json([
       'success' => true,
-      'message' => 'پرونده موقت با موفقیت حذف شد.',
+      'message' => $customerCase->isFinal() ? 'پرونده نهایی حذف شد.' : 'پرونده موقت با موفقیت حذف شد.',
     ]);
   }
 

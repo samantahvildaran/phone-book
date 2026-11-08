@@ -8,12 +8,13 @@ use App\Http\Requests\StoreCustomerRequest;
 use App\Http\Requests\UpdateCustomerRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
-use App\Models\ServiceRequest;
+use App\Models\CustomerPhone;
 use App\Services\WelcomeSmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class CustomerController extends Controller
@@ -86,19 +87,7 @@ class CustomerController extends Controller
                 'created_by' => $createdBy,
             ]);
 
-            $customer->services()->sync($serviceIds);
-
-            foreach ($serviceIds as $serviceId) {
-                ServiceRequest::create([
-                    'customer_id' => $customer->id,
-                    'service_id' => $serviceId,
-                    'caller_number' => $validated['mobile'],
-                    'requested_at' => now(),
-                    'status' => 'pending',
-                    'description' => $validated['description'] ?? null,
-                    'created_by' => $createdBy,
-                ]);
-            }
+            $this->recordCallServices($customer, $serviceIds, $validated, $createdBy);
 
             return $customer;
         });
@@ -113,6 +102,65 @@ class CustomerController extends Controller
                 : 'مشتری با فرم سریع با موفقیت ثبت شد.',
             'data' => new CustomerResource($customer),
         ], 201);
+    }
+
+    public function storeCallServices(Request $request, Customer $customer): JsonResponse
+    {
+        $request->merge(['mobile' => CustomerPhone::forStorage($request->input('mobile'))]);
+        $validated = $request->validate([
+            'mobile' => ['required', 'string', 'max:20', 'regex:/^[0-9]+$/D'],
+            'incoming_call_id' => ['nullable', 'string', 'max:100'],
+            'service_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'service_ids.*' => ['integer', 'distinct', Rule::exists('services', 'id')->where('is_active', true)],
+        ]);
+
+        $customer = DB::transaction(function () use ($customer, $request, $validated) {
+            $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
+            $this->recordCallServices($customer, $validated['service_ids'], $validated, $request->user()->id);
+
+            return $customer;
+        });
+
+        $customer->load(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'درخواست خدمات مشتری با موفقیت ثبت شد.',
+            'data' => new CustomerResource($customer),
+        ], 201);
+    }
+
+    private function recordCallServices(Customer $customer, array $serviceIds, array $data, ?int $userId): void
+    {
+        if ($serviceIds === []) {
+            return;
+        }
+
+        $customer->services()->syncWithoutDetaching($serviceIds);
+
+        if ($customer->service_id === null) {
+            $customer->update(['service_id' => $serviceIds[0]]);
+        }
+
+        foreach ($serviceIds as $serviceId) {
+            $attributes = [
+                'caller_number' => $data['mobile'],
+                'requested_at' => now(),
+                'status' => 'pending',
+                'description' => $data['description'] ?? null,
+                'created_by' => $userId,
+            ];
+            $callId = $data['incoming_call_id'] ?? null;
+
+            if ($callId === null) {
+                $customer->serviceRequests()->create(['service_id' => $serviceId, ...$attributes]);
+            } else {
+                $customer->serviceRequests()->firstOrCreate(
+                    ['service_id' => $serviceId, 'incoming_call_id' => $callId],
+                    $attributes,
+                );
+            }
+        }
     }
 
     public function store(StoreCustomerRequest $request): JsonResponse

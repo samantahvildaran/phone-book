@@ -13,6 +13,7 @@ class ServiceRequest extends Model
     'customer_id',
     'service_id',
     'caller_number',
+    'incoming_call_id',
     'requested_at',
     'status',
     'description',

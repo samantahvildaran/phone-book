@@ -39,6 +39,17 @@ class User extends Authenticatable
         ];
     }
 
+    public function isMainAdmin(): bool
+    {
+        return $this->is_admin && $this->username === 'admin';
+    }
+
+    public function hasAccess(string ...$permissions): bool
+    {
+        return $this->isMainAdmin()
+            || array_intersect($permissions, $this->permission?->menus ?? []) !== [];
+    }
+
     public function permission()
     {
         return $this->belongsTo(Permission::class);

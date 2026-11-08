@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Customer;
+use App\Models\CustomerPhone;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
@@ -63,19 +64,19 @@ class AsteriskService
     {
         $normalized = $this->normalizePhone($number);
 
-        $variants = array_values(array_unique(array_filter([
-            $normalized,
-            str_starts_with($normalized, '0') ? '98' . substr($normalized, 1) : null,
-            str_starts_with($normalized, '0') ? '+98' . substr($normalized, 1) : null,
-        ])));
+        if ($normalized === '') {
+            return null;
+        }
 
-        return Customer::query()
-            ->where(function ($query) use ($variants) {
-                foreach ($variants as $variant) {
-                    $query->orWhere('mobile', $variant)->orWhere('phone', $variant);
-                }
-            })
-            ->first();
+        $query = Customer::query();
+        $exact = (clone $query)->where('mobile', $normalized)->orWhere('phone', $normalized)->first();
+        if ($exact) {
+            return $exact;
+        }
+
+        $variants = CustomerPhone::variants($normalized);
+
+        return $query->whereIn('mobile', $variants)->orWhereIn('phone', $variants)->first();
     }
 
     public function pollIncomingCall(): ?array

@@ -93,8 +93,7 @@ export default function ContactEditPage() {
         maxLength(100, "نام خانوادگی نباید بیشتر از ۱۰۰ کاراکتر باشد."),
       ],
       mobile: [
-        required("شماره همراه الزامی است."),
-        mobile("شماره همراه باید ۱۰ رقم و با 9 شروع شود (یا با 09 وارد شود)."),
+        mobile("شماره تماس باید فقط شامل ارقام باشد."),
       ],
       phone: [maxLength(20, "شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.")],
       email: [
@@ -260,11 +259,10 @@ export default function ContactEditPage() {
           />
 
           <TextInput
-            label="شماره موبایل"
-            required
+            label="شماره موبایل (اختیاری)"
             value={form.mobile}
             onChange={(e) => updateField("mobile", e.target.value)}
-            placeholder="9xxxxxxxxx"
+            placeholder="09، 9، 02 یا هر شماره معتبر"
             dir="ltr"
             className="text-left"
             error={errors.mobile}
