@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
 import { usersApi, type ManagedUser } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
+import PasswordInput from "../components/ui/PasswordInput";
 import Checkbox from "../components/ui/Checkbox";
 import { useToast } from "../components/ui/ToastProvider";
 import { useUser } from "../hooks/useUser";
@@ -124,7 +125,7 @@ export default function UserManagementPage() {
           <TextInput label="نام و نام خانوادگی" value={form.name} onChange={(event) => setField("name", event.target.value)} />
           <TextInput label="نام کاربری" dir="ltr" value={form.username} onChange={(event) => setField("username", event.target.value)} />
           <TextInput label="شماره تماس" dir="ltr" value={form.mobile} onChange={(event) => setField("mobile", event.target.value)} />
-          <TextInput label={form.id ? "رمز عبور جدید (اختیاری)" : "رمز عبور"} type="password" dir="ltr" value={form.password} onChange={(event) => setField("password", event.target.value)} />
+          <PasswordInput label={form.id ? "رمز عبور جدید (اختیاری)" : "رمز عبور"} dir="ltr" value={form.password} onChange={(event) => setField("password", event.target.value)} />
         </div>
         <div className="mt-4 grid gap-2 md:grid-cols-2">
           {Object.entries(permissionOptions).map(([key, label]) => (

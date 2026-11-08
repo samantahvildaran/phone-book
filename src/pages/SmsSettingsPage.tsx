@@ -29,6 +29,7 @@ import {
 import Checkbox from "../components/ui/Checkbox";
 import Dropdown, { type DropdownOption } from "../components/ui/Dropdown";
 import TextInput from "../components/ui/TextInput";
+import PasswordInput from "../components/ui/PasswordInput";
 import Textarea from "../components/ui/Textarea";
 
 const defaultSettings: SmsSettingsData = {
@@ -752,7 +753,7 @@ export default function SmsSettingsPage() {
                 <div className="grid gap-4 md:grid-cols-2">
                   <TextInput name="api_username" label="API Key سامانه 1b1" value={settings.api_username} onChange={e => updateSettingField("api_username", e.target.value)} placeholder="API Key را وارد کنید" dir="ltr" />
                   <TextInput name="api_token" type="password" label="کلید X-API-Key (در صورت اعلام 1b1)" value={settings.api_token} onChange={e => updateSettingField("api_token", e.target.value)} placeholder={settings.has_api_token ? "کلید ذخیره شده؛ برای تغییر وارد کنید" : "اختیاری"} dir="ltr" />
-                  <TextInput name="api_password" type="password" label="Password سامانه 1b1" value={settings.api_password} onChange={e => updateSettingField("api_password", e.target.value)} placeholder={settings.has_api_password ? "رمز ذخیره شده؛ برای تغییر وارد کنید" : "Password API"} dir="ltr" />
+                  <PasswordInput name="api_password" label="Password سامانه 1b1" value={settings.api_password} onChange={e => updateSettingField("api_password", e.target.value)} placeholder={settings.has_api_password ? "رمز ذخیره شده؛ برای تغییر وارد کنید" : "Password API"} dir="ltr" />
                   <TextInput name="public_source_address" label="شمارهٔ عمومی برای ارسال مستقیم" value={settings.public_source_address} onChange={e => updateSettingField("public_source_address", e.target.value)} placeholder="شمارهٔ عمومی را وارد کنید" dir="ltr" />
                   <TextInput name="dedicated_source_address" label="شمارهٔ اختصاصی پترن" value={settings.dedicated_source_address} onChange={e => updateSettingField("dedicated_source_address", e.target.value)} placeholder="اختیاری؛ بعداً وارد می‌شود" dir="ltr" />
                 </div>
