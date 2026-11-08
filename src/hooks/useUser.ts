@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { authApi, type AuthUser } from "../lib/api-client";
 
 type UseUserReturn = {
@@ -81,12 +81,17 @@ export function useUser(): UseUserReturn {
     };
   }, []);
 
+  const isAdmin = Boolean(user?.isAdmin);
+  const hasPermission = useCallback(
+    (permission: string) => isAdmin || permissionMenus.includes(permission),
+    [isAdmin, permissionMenus],
+  );
+
   return {
     user,
     permissionMenus,
     loading,
-    isAdmin: Boolean(user?.isAdmin),
-    hasPermission: (permission: string) =>
-      Boolean(user?.isAdmin) || permissionMenus.includes(permission),
+    isAdmin,
+    hasPermission,
   };
 }

@@ -258,14 +258,10 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
   const location = useLocation();
   const pathname = location.pathname;
 
-  const { hasPermission: canAccess, loading } = useUser();
+  const { hasPermission, loading } = useUser();
 
   const [activeCategory, setActiveCategory] = useState<string>("dashboard");
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
-
-  const hasPermission = (menuId: string) => {
-    return canAccess(menuId);
-  };
 
   const categories = useMemo(() => {
     return allCategories
@@ -275,7 +271,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         items: category.items.filter((item) => hasPermission(item.menuId)),
       }))
       .filter((category) => category.items.length > 0);
-  }, [canAccess, hasPermission]);
+  }, [hasPermission]);
 
   useEffect(() => {
     if (categories.length === 0) return;
