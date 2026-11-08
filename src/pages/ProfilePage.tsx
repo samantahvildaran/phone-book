@@ -13,22 +13,48 @@ export default function ProfilePage() {
     new_password: "",
     new_password_confirmation: "",
   });
+  const [passwordErrors, setPasswordErrors] = useState({
+    current_password: "",
+    new_password: "",
+    new_password_confirmation: "",
+    general: "",
+  });
   const [saving, setSaving] = useState(false);
 
   const updatePassword = (key: keyof typeof passwords, value: string) => {
     setPasswords((previous) => ({ ...previous, [key]: value }));
+    setPasswordErrors((previous) => ({ ...previous, [key]: "", general: "" }));
   };
 
   const submitPasswordChange = async (event: FormEvent) => {
     event.preventDefault();
 
+    const errors = {
+      current_password: "",
+      new_password: "",
+      new_password_confirmation: "",
+      general: "",
+    };
+
+    if (!passwords.current_password.trim()) {
+      errors.current_password = "رمز عبور فعلی را وارد کنید.";
+    }
+
     if (passwords.new_password.length < 8) {
-      toast.error("رمز عبور جدید باید حداقل ۸ کاراکتر باشد.");
-      return;
+      errors.new_password = "رمز عبور جدید باید حداقل ۸ کاراکتر باشد.";
     }
 
     if (passwords.new_password !== passwords.new_password_confirmation) {
-      toast.error("تکرار رمز عبور با رمز جدید یکسان نیست.");
+      errors.new_password_confirmation = "تکرار رمز عبور با رمز جدید یکسان نیست.";
+    }
+
+    if (passwords.current_password === passwords.new_password && passwords.new_password) {
+      errors.new_password = "رمز عبور جدید باید با رمز فعلی متفاوت باشد.";
+    }
+
+    setPasswordErrors(errors);
+
+    if (Object.values(errors).some(Boolean)) {
       return;
     }
 
@@ -42,7 +68,17 @@ export default function ProfilePage() {
         new_password_confirmation: "",
       });
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "تغییر رمز عبور انجام نشد.");
+      const message = error instanceof Error ? error.message : "تغییر رمز عبور انجام نشد.";
+
+      if (message.includes("فعلی")) {
+        setPasswordErrors((previous) => ({ ...previous, current_password: message }));
+      } else if (message.includes("تکرار")) {
+        setPasswordErrors((previous) => ({ ...previous, new_password_confirmation: message }));
+      } else if (message.includes("جدید") || message.includes("کاراکتر")) {
+        setPasswordErrors((previous) => ({ ...previous, new_password: message }));
+      } else {
+        setPasswordErrors((previous) => ({ ...previous, general: message }));
+      }
     } finally {
       setSaving(false);
     }
@@ -107,24 +143,30 @@ export default function ProfilePage() {
         <form onSubmit={submitPasswordChange} className="grid gap-4 md:grid-cols-3">
           <PasswordInput
             label="رمز عبور فعلی"
+            helper="رمزی که اکنون با آن وارد سامانه می‌شوید."
             value={passwords.current_password}
             onChange={(event) => updatePassword("current_password", event.target.value)}
             autoComplete="current-password"
             disabled={saving}
+            error={passwordErrors.current_password}
           />
           <PasswordInput
             label="رمز عبور جدید"
+            helper="حداقل ۸ کاراکتر وارد کنید."
             value={passwords.new_password}
             onChange={(event) => updatePassword("new_password", event.target.value)}
             autoComplete="new-password"
             disabled={saving}
+            error={passwordErrors.new_password}
           />
           <PasswordInput
             label="تکرار رمز عبور جدید"
+            helper="رمز جدید را دقیقاً دوباره وارد کنید."
             value={passwords.new_password_confirmation}
             onChange={(event) => updatePassword("new_password_confirmation", event.target.value)}
             autoComplete="new-password"
             disabled={saving}
+            error={passwordErrors.new_password_confirmation}
           />
           <button
             type="submit"
@@ -134,6 +176,11 @@ export default function ProfilePage() {
             {saving && <Loader2 size={17} className="animate-spin" />}
             تغییر رمز عبور
           </button>
+          {passwordErrors.general && (
+            <div className="text-sm text-red-600 dark:text-red-400 md:col-span-3">
+              {passwordErrors.general}
+            </div>
+          )}
         </form>
       </section>
     </main>
