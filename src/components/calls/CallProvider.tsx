@@ -372,10 +372,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                 </div>
 
                 <Textarea
-                  label="آدرس"
+                  label="توضیحات و آدرس"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="آدرس مشتری..."
+                  placeholder="توضیحات و آدرس مشتری..."
                   helper="اختیاری"
                   rows={3}
                   maxLength={5000}
