@@ -763,6 +763,10 @@ export const usersApi = {
     const response = await apiClient.put<{ data: ManagedUser }>(`/users/${id}`, payload);
     return response.data;
   },
+  remove: async (id: number) => {
+    const response = await apiClient.delete<{ message?: string }>(`/users/${id}`);
+    return response.data;
+  },
 };
 
 export const voipApi = {

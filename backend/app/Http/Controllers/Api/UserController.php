@@ -41,6 +41,28 @@ class UserController extends Controller
         return response()->json(['data' => $this->userData($user)]);
     }
 
+    public function destroy(Request $request, User $user): JsonResponse
+    {
+        abort_if(strtolower($user->username) === 'admin', 403);
+        abort_if((int) $request->user()->id === (int) $user->id, 422, 'حساب کاربری فعال قابل حذف نیست.');
+
+        DB::transaction(function () use ($user): void {
+            $permission = $user->permission;
+
+            $user->tokens()->delete();
+            $user->delete();
+
+            if ($permission && !$permission->users()->exists()) {
+                $permission->delete();
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'کاربر با موفقیت حذف شد.',
+        ]);
+    }
+
     private function save(Request $request, ?User $user = null): User
     {
         $rules = [

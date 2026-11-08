@@ -23,7 +23,7 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
   Route::apiResource('users', UserController::class)
-    ->only(['index', 'store', 'update'])
+    ->only(['index', 'store', 'update', 'destroy'])
     ->middleware('can:manage-users');
 
   Route::get('/dashboard/stats', [DashboardController::class, 'stats'])->middleware('can:dashboard');

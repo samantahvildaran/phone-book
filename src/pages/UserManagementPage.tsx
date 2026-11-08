@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Save, ShieldCheck } from "lucide-react";
+import { Loader2, Pencil, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { usersApi, type ManagedUser } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import PasswordInput from "../components/ui/PasswordInput";
 import Checkbox from "../components/ui/Checkbox";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useToast } from "../components/ui/ToastProvider";
 import { useUser } from "../hooks/useUser";
 
@@ -32,6 +33,8 @@ export default function UserManagementPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -100,6 +103,28 @@ export default function UserManagementPage() {
     }
   };
 
+  const removeUser = (user: ManagedUser) => {
+    setDeleteTarget(user);
+  };
+
+  const confirmRemoveUser = async () => {
+    if (!deleteTarget) return;
+
+    const user = deleteTarget;
+    setDeletingId(user.id);
+    try {
+      const response = await usersApi.remove(user.id);
+      if (form.id === user.id) setForm(emptyForm);
+      toast.success(response.message || "کاربر حذف شد.");
+      await load();
+      setDeleteTarget(null);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "حذف کاربر انجام نشد.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   if (!isAdmin) {
     return <main className="p-6 text-sm text-gray-500">این بخش فقط برای ادمین اصلی قابل مشاهده است.</main>;
   }
@@ -145,13 +170,28 @@ export default function UserManagementPage() {
             {users.map((user) => (
               <div key={user.id} className="flex flex-col gap-2 rounded-xl border border-gray-100 p-3 dark:border-[#222] sm:flex-row sm:items-center sm:justify-between">
                 <div><div className="font-semibold">{user.name}</div><div dir="ltr" className="text-xs text-gray-500">{user.username} · {user.mobile}</div></div>
-                <button type="button" onClick={() => setForm({ ...user, id: user.id, password: "", permissions: user.permissions })} className="inline-flex items-center gap-1 self-start rounded-lg bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-600"><Pencil size={14} />ویرایش</button>
+                <div className="flex gap-2 self-start">
+                  <button type="button" onClick={() => setForm({ ...user, id: user.id, password: "", permissions: user.permissions })} className="inline-flex items-center gap-1 rounded-lg bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-600"><Pencil size={14} />ویرایش</button>
+                  <button type="button" onClick={() => void removeUser(user)} disabled={deletingId === user.id} className="inline-flex items-center gap-1 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 disabled:opacity-60"><Trash2 size={14} />{deletingId === user.id ? "در حال حذف" : "حذف"}</button>
+                </div>
               </div>
             ))}
             {users.length === 0 && <div className="text-sm text-gray-500">هنوز کاربر دیگری تعریف نشده است.</div>}
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="حذف کاربر"
+        message={deleteTarget ? `کاربر «${deleteTarget.name}» حذف شود؟ این عملیات قابل بازگشت نیست.` : ""}
+        confirmText="حذف کاربر"
+        loading={deletingId !== null}
+        onConfirm={() => void confirmRemoveUser()}
+        onCancel={() => {
+          if (!deletingId) setDeleteTarget(null);
+        }}
+      />
     </main>
   );
 }
