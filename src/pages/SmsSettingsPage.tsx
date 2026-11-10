@@ -69,6 +69,7 @@ const welcomeVariables = [
   { token: "{mobile}", title: "موبایل", example: "09123456789" },
   { token: "{phone}", title: "تلفن ثابت", example: "02112345678" },
   { token: "{company}", title: "شرکت", example: "شرکت نمونه" },
+  { token: "{gender}", title: "جنسیت", example: "خانم" },
 ];
 
 const afterCallVariables = [
@@ -76,6 +77,8 @@ const afterCallVariables = [
   { token: "{services}", title: "خدمات پرونده", example: "ویزیت، تزریقات" },
   { token: "{service_names}", title: "نام خدمات", example: "ویزیت، تزریقات" },
   { token: "{service_count}", title: "تعداد خدمات", example: "۲" },
+  { token: "{personnel_name}", title: "نام پرسنل", example: "مریم احمدی" },
+  { token: "{personnel_phone}", title: "شماره پرسنل", example: "۰۹۱۲۱۲۳۴۵۶۷" },
   { token: "{case_number}", title: "شماره پرونده", example: "۱۰۰۰۰۲۵" },
   { token: "{case_date}", title: "تاریخ پرونده", example: "۱۴۰۵/۰۸/۱۲" },
   { token: "{admission_type}", title: "نوع پذیرش", example: "حضوری" },
@@ -90,7 +93,6 @@ const afterCallVariables = [
   { token: "{national_code}", title: "کد ملی", example: "۰۰۱۲۳۴۵۶۷۸" },
   { token: "{postal_code}", title: "کد پستی", example: "۱۲۳۴۵۶۷۸۹۰" },
   { token: "{address}", title: "آدرس", example: "تهران" },
-  { token: "{gender}", title: "جنسیت", example: "زن" },
   { token: "{age}", title: "سن", example: "۳۴" },
   { token: "{medical_history}", title: "سابقه پزشکی", example: "—" },
   { token: "{vehicle}", title: "خودرو", example: "آمبولانس ۱" },
@@ -563,6 +565,10 @@ export default function SmsSettingsPage() {
         setError("حداقل یک متغیر برای پترن پس از ثبت نهایی پرونده انتخاب کنید.");
         return false;
       }
+      if (settings.sms_mode === "pattern" && !settings.manual_pattern_code.trim()) {
+        setError("کد پترن ارسال تکی را وارد کنید.");
+        return false;
+      }
       if (settings.sms_mode === "direct" && settings.welcome_sms_enabled && !settings.direct_welcome_sms_template.trim()) {
         setError("متن پیام مستقیم خوش‌آمدگویی را وارد کنید.");
         return false;
@@ -910,8 +916,17 @@ export default function SmsSettingsPage() {
                 <p className="text-xs leading-6 text-gray-600 dark:text-gray-400">در این دو بخش متغیر ثابت فقط <code dir="ltr">message</code> است؛ بنابراین دیگر فیلد جدا برای ترتیب متغیرها نمایش داده نمی‌شود.</p>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-3 rounded-xl border border-white/70 bg-white/80 p-4 dark:border-white/10 dark:bg-black/10">
+                    <TextInput
+                      name="manual_pattern_code"
+                      label="کد پترن ارسال تکی"
+                      value={settings.manual_pattern_code || ""}
+                      onChange={(event) => updateSettingField("manual_pattern_code", event.target.value.replace(/\D/g, ""))}
+                      placeholder="کد پترن را از پنل 1b1 وارد کنید"
+                      helper="پترن 1b1 باید فقط متغیر {0} داشته باشد. متن پیام به‌عنوان پارامتر اول ارسال می‌شود."
+                      dir="ltr"
+                    />
                     <div className="flex flex-wrap gap-2">
-                      <span className={variableChipClassName} dir="ltr">1. message</span>
+                      <span className={variableChipClassName} dir="ltr">1. message → {`{0}`}</span>
                     </div>
                   </div>
                   <div className="space-y-3 rounded-xl border border-white/70 bg-white/80 p-4 dark:border-white/10 dark:bg-black/10">

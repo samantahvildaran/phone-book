@@ -16,6 +16,7 @@ class PermissionSeeder extends Seeder
           'dashboard',
           'customers',
           'services',
+          'personnel',
           'service-requests',
           'sms',
           'settings',

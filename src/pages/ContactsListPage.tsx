@@ -24,6 +24,7 @@ import {
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
+import RadioGroup, { customerGenderOptions } from "../components/ui/RadioGroup";
 import { useToast } from "../components/ui/ToastProvider";
 import { useCall } from "../components/calls/CallProvider";
 
@@ -94,6 +95,7 @@ export default function ContactsListPage() {
 
   const [quickName, setQuickName] = useState("");
   const [quickMobile, setQuickMobile] = useState("");
+  const [quickGender, setQuickGender] = useState<"male" | "female" | "">("male");
   const [quickLoading, setQuickLoading] = useState(false);
   const [quickErrors, setQuickErrors] = useState<QuickErrors>(emptyQuickErrors);
 
@@ -207,12 +209,14 @@ export default function ContactsListPage() {
       await contactsApi.quickCreate({
         first_name: quickName.trim(),
         mobile: normalizeCustomerMobileInput(quickMobile),
+        gender: quickGender || null,
       });
 
       toast.success("مشتری با موفقیت ثبت شد.");
 
       setQuickName("");
       setQuickMobile("");
+      setQuickGender("male");
       setQuickErrors(emptyQuickErrors);
       setPage(1);
 
@@ -443,6 +447,17 @@ export default function ContactsListPage() {
               className="text-left"
               disabled={quickLoading}
               error={quickErrors.mobile || undefined}
+            />
+
+            <RadioGroup
+              label="جنسیت"
+              value={quickGender}
+              options={customerGenderOptions}
+              required
+              onChange={(value) =>
+                setQuickGender(value as "male" | "female" | "")
+              }
+              className="md:col-span-2"
             />
 
             <button

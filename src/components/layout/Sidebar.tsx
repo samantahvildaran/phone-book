@@ -185,6 +185,22 @@ const allCategories: Category[] = [
     ],
   },
   {
+    id: "personnel",
+    label: "پرسنل",
+    icon: Users,
+    menuId: "personnel",
+    routeMatcher: (pathname) => pathname.startsWith("/personnel"),
+    items: [
+      {
+        label: "افزودن پرسنل",
+        href: "/personnel",
+        icon: UserRoundPlus,
+        menuId: "personnel",
+        matchMode: "exact",
+      },
+    ],
+  },
+  {
     id: "service-requests",
     label: "درخواست خدمات",
     icon: ClipboardList,

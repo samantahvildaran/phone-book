@@ -42,6 +42,7 @@ class UpdateServiceRequest extends FormRequest
                 Rule::unique('services', 'name')->ignore($serviceId),
             ],
             'description' => ['nullable', 'string'],
+            'personnel_id' => ['nullable', 'integer', 'exists:personnel,id'],
             'is_active' => ['nullable', 'boolean'],
         ];
     }

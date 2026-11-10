@@ -80,6 +80,29 @@ class SmsHubServiceTest extends TestCase
         });
     }
 
+    public function test_manual_pattern_sends_message_as_the_single_zero_parameter(): void
+    {
+        Http::fake([
+            'smsapi.1b1.ir/connect/token' => Http::response(['access_token' => 'test-token'], 200),
+            'smsapi.1b1.ir/api/patternMessage/send*' => Http::response(['data' => 'manual-pattern-1', 'succeeded' => true], 200),
+        ]);
+        $settings = $this->settings();
+        $settings->sms_mode = 'pattern';
+        $settings->manual_pattern_code = '77777';
+        $settings->manual_pattern_variables = 'message';
+
+        $id = app(SmsHubService::class)->send($settings, 'manual', '09123456789', "سلام\nلغو11", [
+            'message' => "سلام\nلغو11",
+        ]);
+
+        $this->assertSame('manual-pattern-1', $id);
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '/api/patternMessage/send')
+                && $request->data()['patternId'] === '77777'
+                && $request->data()['parameters'] === ["سلام\nلغو11"];
+        });
+    }
+
     public function test_connection_reads_balance_from_user_info(): void
     {
         Http::fake(['smsapi.1b1.ir/*' => Http::response(['balance' => 42], 200)]);

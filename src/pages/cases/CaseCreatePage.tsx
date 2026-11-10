@@ -7,6 +7,7 @@ import CaseForm, {
   type CaseFormState,
 } from "../../components/cases/CaseForm";
 import { useToast } from "../../components/ui/ToastProvider";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import {
   casesApi,
   contactsApi,
@@ -34,6 +35,7 @@ export default function CaseCreatePage() {
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [generalError, setGeneralError] = useState("");
+  const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
 
   useEffect(() => {
     const loadInitialData = async () => {
@@ -115,6 +117,9 @@ export default function CaseCreatePage() {
       services.map((service) => ({
         label: service.name,
         value: String(service.id),
+        description: service.personnel
+          ? `پرسنل: ${service.personnel.full_name} • ${service.personnel.phone}`
+          : "بدون پرسنل",
         disabled:
           !service.is_active && !form.service_ids.includes(String(service.id)),
       })),
@@ -127,7 +132,7 @@ export default function CaseCreatePage() {
     });
   };
 
-  const save = async (status: CustomerCaseStatus) => {
+  const save = async (status: CustomerCaseStatus, confirmed = false) => {
     setGeneralError("");
 
     const nextErrors = validateForm();
@@ -138,12 +143,8 @@ export default function CaseCreatePage() {
       return;
     }
 
-    if (
-      status === "final" &&
-      !window.confirm(
-        "پس از ثبت نهایی، این پرونده دیگر قابل ویرایش یا حذف نیست. ثبت نهایی انجام شود؟",
-      )
-    ) {
+    if (status === "final" && !confirmed) {
+      setFinalizeConfirmOpen(true);
       return;
     }
 
@@ -204,11 +205,6 @@ export default function CaseCreatePage() {
         </div>
       </section>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-6 text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/10 dark:text-amber-300">
-        ثبت موقت قابل ویرایش و حذف است. ثبت نهایی غیرقابل بازگشت است و پس از آن
-        ویرایش یا حذف پرونده از طریق API و رابط کاربری مسدود می‌شود.
-      </div>
-
       <form onSubmit={handleSubmit} className="space-y-4">
         <CaseForm
           form={form}
@@ -264,6 +260,20 @@ export default function CaseCreatePage() {
           </button>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={finalizeConfirmOpen}
+        title="ثبت نهایی پرونده"
+        message="پس از ثبت نهایی، این پرونده دیگر قابل ویرایش یا حذف نیست. ثبت نهایی انجام شود؟"
+        confirmText="ثبت نهایی"
+        cancelText="انصراف"
+        variant="warning"
+        loading={loading}
+        onCancel={() => {
+          if (!loading) setFinalizeConfirmOpen(false);
+        }}
+        onConfirm={() => void save("final", true)}
+      />
     </main>
   );
 }

@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   TrendingUp,
+  X,
 } from "lucide-react";
 import {
   callsApi,
@@ -321,8 +322,8 @@ export default function CallReportsPage({ period }: Props) {
             disabled={loading}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#1e1e1e]/50 dark:bg-[#111] dark:text-gray-300 dark:hover:bg-[#151515]"
           >
-            <RefreshCw size={17} />
-            پاک کردن
+            <X size={17} />
+            پاک کردن فیلترها
           </button>
         </div>
       </section>

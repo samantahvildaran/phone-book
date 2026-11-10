@@ -130,6 +130,9 @@ class UpdateSmsSettingsRequest extends FormRequest
             if ($this->input('sms_mode') === 'direct' && $public === '') {
                 $validator->errors()->add('public_source_address', 'برای ارسال مستقیم، شمارهٔ عمومی الزامی است.');
             }
+            if ($this->input('sms_mode') === 'pattern' && !$this->filled('manual_pattern_code')) {
+                $validator->errors()->add('manual_pattern_code', 'کد پترن ارسال تکی را وارد کنید.');
+            }
 
             // 1b1 receives the fully rendered local template; no provider bodyId is required.
             return;

@@ -12,6 +12,7 @@ class Service extends Model
   protected $fillable = [
     'name',
     'description',
+    'personnel_id',
     'is_active',
     'created_by',
   ];
@@ -26,6 +27,11 @@ class Service extends Model
   public function creator()
   {
     return $this->belongsTo(User::class, 'created_by');
+  }
+
+  public function personnel()
+  {
+    return $this->belongsTo(Personnel::class);
   }
 
   public function customers()

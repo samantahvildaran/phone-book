@@ -19,6 +19,92 @@ use Throwable;
 
 class CustomerController extends Controller
 {
+    public function publicLookup(Request $request): JsonResponse
+    {
+        $number = trim((string) $request->query('number', ''));
+        if ($number === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'پارامتر number الزامی است.',
+            ], 422);
+        }
+
+        $mobileVariants = CustomerPhone::variants($number);
+        $phoneDigits = preg_replace('/\D+/', '', $number) ?? '';
+        $phoneVariants = array_values(array_unique(array_filter([
+            $number,
+            $phoneDigits,
+        ])));
+
+        $customer = Customer::query()
+            ->select(['id', 'first_name', 'last_name', 'mobile', 'phone', 'address'])
+            ->where(function ($query) use ($mobileVariants, $phoneVariants) {
+                if ($mobileVariants) {
+                    $query->whereIn('mobile', $mobileVariants);
+                }
+
+                if ($phoneVariants) {
+                    $query->orWhereIn('phone', $phoneVariants);
+                }
+            })
+            ->first();
+
+        if (!$customer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'مشتری‌ای با این شماره پیدا نشد.',
+                'data' => null,
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'اطلاعات مشتری با موفقیت دریافت شد.',
+            'data' => [
+                'id' => $customer->id,
+                'first_name' => $customer->first_name,
+                'last_name' => $customer->last_name,
+                'full_name' => $customer->full_name,
+                'mobile' => $customer->mobile,
+                'phone' => $customer->phone,
+                'address' => $customer->address,
+            ],
+        ]);
+    }
+
+    public function publicIndex(Request $request): JsonResponse
+    {
+        $perPage = (int) $request->query('per_page', 20);
+        $perPage = $perPage > 0 ? min($perPage, 100) : 20;
+
+        $customers = Customer::query()
+            ->select(['id', 'first_name', 'last_name', 'mobile', 'phone', 'address'])
+            ->orderBy('id')
+            ->paginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'اطلاعات مشتریان با موفقیت دریافت شد.',
+            'data' => collect($customers->items())->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'first_name' => $customer->first_name,
+                'last_name' => $customer->last_name,
+                'full_name' => $customer->full_name,
+                'mobile' => $customer->mobile,
+                'phone' => $customer->phone,
+                'address' => $customer->address,
+            ])->values(),
+            'meta' => [
+                'current_page' => $customers->currentPage(),
+                'last_page' => $customers->lastPage(),
+                'per_page' => $customers->perPage(),
+                'total' => $customers->total(),
+                'from' => $customers->firstItem(),
+                'to' => $customers->lastItem(),
+            ],
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
@@ -77,6 +163,7 @@ class CustomerController extends Controller
             $customer = Customer::create([
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'] ?? null,
+                'gender' => $validated['gender'] ?? null,
                 'mobile' => $validated['mobile'],
                 'phone' => $validated['phone'] ?? null,
                 'email' => $validated['email'] ?? null,
@@ -172,6 +259,7 @@ class CustomerController extends Controller
             $customer = Customer::create([
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'] ?? null,
+                'gender' => $validated['gender'] ?? null,
                 'mobile' => $validated['mobile'],
                 'phone' => $validated['phone'] ?? null,
                 'email' => $validated['email'] ?? null,
@@ -260,6 +348,7 @@ class CustomerController extends Controller
             $attributes = [
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'] ?? null,
+                'gender' => $validated['gender'] ?? null,
                 'mobile' => $validated['mobile'],
                 'phone' => $validated['phone'] ?? null,
                 'email' => $validated['email'] ?? null,

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ServiceRequestController;
 use App\Http\Controllers\Api\SmsController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VoipController;
+use App\Http\Controllers\Api\PersonnelController;
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\CallHistoryController;
@@ -21,6 +22,9 @@ Route::prefix('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
   });
 });
+
+Route::get('/public/customers', [CustomerController::class, 'publicIndex']);
+Route::get('/public/customers/lookup', [CustomerController::class, 'publicLookup']);
 
 Route::middleware('auth:sanctum')->group(function () {
   Route::apiResource('users', UserController::class)
@@ -50,6 +54,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
   Route::get('/services', [ServiceController::class, 'index'])->middleware('can:service-catalog');
   Route::apiResource('services', ServiceController::class)->except('index')->middleware('can:services');
+  Route::apiResource('personnel', PersonnelController::class)->middleware('can:personnel');
   Route::apiResource('service-requests', ServiceRequestController::class)->middleware('can:service-requests');
 
   Route::prefix('voip')->group(function () {

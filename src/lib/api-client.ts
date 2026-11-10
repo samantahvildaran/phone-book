@@ -156,6 +156,8 @@ export type Service = {
   id: number;
   name: string;
   description: string | null;
+  personnel_id: number | null;
+  personnel?: Personnel | null;
   is_active: boolean;
   created_by: number | null;
   creator?: {
@@ -190,7 +192,37 @@ export type ServiceResponse = {
 export type ServicePayload = {
   name: string;
   description?: string;
+  personnel_id?: number | null;
   is_active?: boolean;
+};
+
+export type Personnel = {
+  id: number;
+  full_name: string;
+  phone: string;
+  position: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+export type PersonnelMeta = {
+  currentPage: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+};
+
+export type PersonnelResponse = {
+  success: boolean;
+  message: string;
+  data: Personnel;
+};
+
+export type PersonnelListResponse = {
+  success: boolean;
+  message: string;
+  data: Personnel[];
+  meta: PersonnelMeta;
 };
 
 export type Permission = {
@@ -249,6 +281,7 @@ export type Contact = {
   id: number;
   first_name: string;
   last_name: string | null;
+  gender: "male" | "female" | null;
   full_name: string;
   mobile: string;
   phone: string | null;
@@ -439,6 +472,7 @@ export type ContactShowResponse = {
 export type ContactPayload = {
   first_name: string;
   last_name?: string;
+  gender?: "male" | "female" | "" | null;
   mobile: string;
   phone?: string;
   email?: string;
@@ -458,6 +492,7 @@ export type ContactPayload = {
 export type QuickContactPayload = {
   first_name: string;
   last_name?: string;
+  gender?: "male" | "female" | "" | null;
   mobile: string;
   description?: string;
   service_ids?: number[];
@@ -555,9 +590,44 @@ function cleanServicePayload(payload: ServicePayload) {
   return {
     name: payload.name.trim(),
     description: payload.description?.trim() || "",
+    personnel_id: payload.personnel_id || null,
     is_active: payload.is_active ?? true,
   };
 }
+
+export const personnelApi = {
+  list: async (params?: { search?: string; page?: number; limit?: number }) => {
+    const response = await apiClient.get<PersonnelListResponse>("/personnel", {
+      params: {
+        search: params?.search || undefined,
+        page: params?.page || undefined,
+        limit: params?.limit || 100,
+      },
+    });
+
+    return response.data;
+  },
+
+  show: async (id: number) => {
+    const response = await apiClient.get<PersonnelResponse>(`/personnel/${id}`);
+    return response.data;
+  },
+
+  create: async (payload: Omit<Personnel, "id">) => {
+    const response = await apiClient.post<PersonnelResponse>("/personnel", payload);
+    return response.data;
+  },
+
+  update: async (id: number, payload: Omit<Personnel, "id">) => {
+    const response = await apiClient.put<PersonnelResponse>(`/personnel/${id}`, payload);
+    return response.data;
+  },
+
+  remove: async (id: number) => {
+    const response = await apiClient.delete(`/personnel/${id}`);
+    return response.data;
+  },
+};
 
 export const servicesApi = {
   list: async (params?: { search?: string; page?: number; limit?: number }) => {
@@ -602,9 +672,10 @@ export const servicesApi = {
 };
 
 function cleanContactPayload(payload: ContactPayload) {
-  const cleanPayload: Record<string, string | number | number[]> = {
+  const cleanPayload: Record<string, string | number | number[] | null> = {
     first_name: payload.first_name.trim(),
     last_name: payload.last_name?.trim() || "",
+    gender: payload.gender || null,
     mobile: payload.mobile.trim(),
     phone: payload.phone?.trim() || "",
     email: payload.email?.trim() || "",
@@ -708,6 +779,7 @@ export const contactsApi = {
       {
         first_name: payload.first_name.trim(),
         last_name: payload.last_name?.trim() || "",
+        gender: payload.gender || null,
         mobile: payload.mobile.trim(),
         description: payload.description?.trim() || "",
         service_ids: payload.service_ids || [],
@@ -977,6 +1049,7 @@ export type CustomerLookup = {
   id: number;
   first_name: string;
   last_name: string | null;
+  gender: "male" | "female" | null;
   full_name: string;
   mobile: string;
   phone: string | null;

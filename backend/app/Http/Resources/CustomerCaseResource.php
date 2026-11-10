@@ -121,6 +121,9 @@ class CustomerCaseResource extends JsonResource
         'is_active' => array_key_exists('is_active', $item)
           ? (bool) $item['is_active']
           : null,
+        'personnel_id' => $item['personnel_id'] ?? null,
+        'personnel_name' => $item['personnel_name'] ?? null,
+        'personnel_phone' => $item['personnel_phone'] ?? null,
       ]);
 
     if ($this->status === CustomerCase::STATUS_FINAL && $snapshot->isNotEmpty()) {
@@ -132,6 +135,9 @@ class CustomerCaseResource extends JsonResource
         'id' => $service->id,
         'name' => $service->name,
         'is_active' => (bool) $service->is_active,
+        'personnel_id' => $service->personnel_id,
+        'personnel_name' => $service->personnel?->full_name,
+        'personnel_phone' => $service->personnel?->phone,
       ]);
 
       if ($live->isNotEmpty()) {

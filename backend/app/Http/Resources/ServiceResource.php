@@ -14,6 +14,15 @@ class ServiceResource extends JsonResource
 
             'name' => $this->name,
             'description' => $this->description,
+            'personnel_id' => $this->personnel_id,
+            'personnel' => $this->whenLoaded('personnel', function () {
+                return $this->personnel ? [
+                    'id' => $this->personnel->id,
+                    'full_name' => $this->personnel->full_name,
+                    'phone' => $this->personnel->phone,
+                    'position' => $this->personnel->position,
+                ] : null;
+            }),
             'is_active' => (bool) $this->is_active,
 
             'created_by' => $this->created_by,

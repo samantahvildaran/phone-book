@@ -11,7 +11,7 @@ class AdminUserSeeder extends Seeder
 {
   public function run(): void
   {
-    $permission = Permission::query()->first();
+    $permission = Permission::query()->where('name', 'Super Admin')->first();
 
     User::updateOrCreate(
       ['username' => 'admin'],

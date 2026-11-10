@@ -20,7 +20,7 @@ class ServiceController extends Controller
         $limit = $limit > 0 ? min($limit, 100) : 30;
 
         $query = Service::query()
-            ->with('creator:id,name,username')
+            ->with(['creator:id,name,username', 'personnel:id,full_name,phone,position'])
             ->latest('id');
 
         if ($search !== '') {
@@ -52,11 +52,12 @@ class ServiceController extends Controller
         $service = Service::create([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
+            'personnel_id' => $validated['personnel_id'] ?? null,
             'is_active' => $validated['is_active'] ?? true,
             'created_by' => $request->user()?->id,
         ]);
 
-        $service->load('creator:id,name,username');
+        $service->load(['creator:id,name,username', 'personnel:id,full_name,phone,position']);
 
         return response()->json([
             'success' => true,
@@ -67,7 +68,7 @@ class ServiceController extends Controller
 
     public function show(Service $service): JsonResponse
     {
-        $service->load('creator:id,name,username');
+        $service->load(['creator:id,name,username', 'personnel:id,full_name,phone,position']);
 
         return response()->json([
             'success' => true,
@@ -83,10 +84,11 @@ class ServiceController extends Controller
         $service->update([
             'name' => $validated['name'],
             'description' => $validated['description'] ?? null,
+            'personnel_id' => $validated['personnel_id'] ?? null,
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
-        $service->load('creator:id,name,username');
+        $service->load(['creator:id,name,username', 'personnel:id,full_name,phone,position']);
 
         return response()->json([
             'success' => true,

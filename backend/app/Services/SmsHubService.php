@@ -80,7 +80,7 @@ class SmsHubService
         // existing mode and endpoints.
         if (($settings->sms_mode ?? 'direct') === 'pattern'
             && filled($settings->{$kind . '_pattern_code'} ?? null)
-            && in_array($kind, ['welcome', 'after_call'], true)) {
+            && in_array($kind, ['welcome', 'after_call', 'manual'], true)) {
             return $this->sendPattern($settings, $kind, $mobile, $variables);
         }
         return $this->sendDirect($settings, $mobile, $message);

@@ -19,6 +19,7 @@ import {
 import MultiSelect, { type MultiSelectOption } from "../ui/MultiSelect";
 import Textarea from "../ui/Textarea";
 import TextInput from "../ui/TextInput";
+import RadioGroup, { customerGenderOptions } from "../ui/RadioGroup";
 import { useToast } from "../ui/ToastProvider";
 
 type CallContextValue = {
@@ -75,6 +76,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   );
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [gender, setGender] = useState<"male" | "female" | "">("male");
   const [description, setDescription] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceOptions, setServiceOptions] = useState<MultiSelectOption[]>([]);
@@ -92,6 +94,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   const resetIncomingForm = useCallback(() => {
     setFirstName("");
     setLastName("");
+    setGender("male");
     setDescription("");
     setSelectedServiceIds([]);
     setServicesError("");
@@ -208,6 +211,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       const response = await contactsApi.quickCreate({
         first_name: firstName,
         last_name: lastName,
+        gender: gender || null,
         mobile: incoming.number,
         description,
         service_ids: selectedServiceIds.map(Number),
@@ -370,6 +374,16 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                     disabled={loading}
                   />
                 </div>
+
+                <RadioGroup
+                  label="جنسیت"
+                  value={gender}
+                  options={customerGenderOptions}
+                  required
+                  onChange={(value) =>
+                    setGender(value as "male" | "female" | "")
+                  }
+                />
 
                 <Textarea
                   label="توضیحات و آدرس"

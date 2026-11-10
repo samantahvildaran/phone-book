@@ -13,7 +13,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 class CustomerCaseController extends Controller
 {
@@ -47,11 +49,12 @@ class CustomerCaseController extends Controller
          * relations from breaking the whole cases list.
          */
     $relations = [
-      'customer:id,first_name,last_name,mobile,phone,national_code,postal_code,address,company',
+      'customer:id,first_name,last_name,gender,mobile,phone,national_code,postal_code,address,company',
     ];
 
     if (Schema::hasTable('customer_case_service')) {
-      $relations[] = 'services:id,name,is_active';
+      $relations[] = 'services:id,name,is_active,personnel_id';
+      $relations[] = 'services.personnel:id,full_name,phone,position';
     }
 
     $query = CustomerCase::query()
@@ -165,7 +168,7 @@ class CustomerCaseController extends Controller
 
     $this->loadCaseRelations($customerCase);
     if ($customerCase->isFinal()) {
-      $finalizationSms->send($customerCase);
+      $this->sendFinalizationSms($finalizationSms, $customerCase);
     }
 
     return response()->json([
@@ -244,7 +247,7 @@ class CustomerCaseController extends Controller
 
     $customerCase = $customerCase->fresh();
     $this->loadCaseRelations($customerCase);
-    $finalizationSms->send($customerCase);
+    $this->sendFinalizationSms($finalizationSms, $customerCase);
 
     return response()->json([
       'success' => true,
@@ -278,6 +281,20 @@ class CustomerCaseController extends Controller
     ], 422);
   }
 
+  private function sendFinalizationSms(
+    CaseFinalizationSmsService $service,
+    CustomerCase $customerCase,
+  ): void {
+    try {
+      $service->send($customerCase);
+    } catch (Throwable $exception) {
+      Log::error('Unexpected final-case SMS failure', [
+        'case_id' => $customerCase->id,
+        'reason' => $exception->getMessage(),
+      ]);
+    }
+  }
+
   private function normalizedServiceIds(?array $serviceIds): array
   {
     return array_values(array_unique(array_filter(
@@ -290,7 +307,8 @@ class CustomerCaseController extends Controller
   {
     $services = Service::query()
       ->whereIn('id', $serviceIds)
-      ->get(['id', 'name', 'is_active'])
+      ->with('personnel:id,full_name,phone,position')
+      ->get(['id', 'name', 'is_active', 'personnel_id'])
       ->keyBy('id');
 
     return collect($serviceIds)
@@ -305,6 +323,9 @@ class CustomerCaseController extends Controller
           'id' => $service->id,
           'name' => $service->name,
           'is_active' => (bool) $service->is_active,
+          'personnel_id' => $service->personnel_id,
+          'personnel_name' => $service->personnel?->full_name,
+          'personnel_phone' => $service->personnel?->phone,
         ];
       })
       ->filter()
@@ -383,9 +404,10 @@ class CustomerCaseController extends Controller
   {
     $customerCase->load([
       'customer' => fn($query) => $query
-        ->select('id', 'first_name', 'last_name', 'mobile', 'phone', 'national_code', 'postal_code', 'address', 'company')
-        ->with('services:id,name,is_active'),
-      'services:id,name,is_active',
+        ->select('id', 'first_name', 'last_name', 'gender', 'mobile', 'phone', 'national_code', 'postal_code', 'address', 'company')
+        ->with('services:id,name,is_active,personnel_id'),
+      'services:id,name,is_active,personnel_id',
+      'services.personnel:id,full_name,phone,position',
       'creator:id,name,username',
       'finalizedBy:id,name,username',
     ]);

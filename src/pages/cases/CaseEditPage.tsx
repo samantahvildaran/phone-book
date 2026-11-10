@@ -7,6 +7,7 @@ import CaseForm, {
   type CaseFormState,
 } from "../../components/cases/CaseForm";
 import { useToast } from "../../components/ui/ToastProvider";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import {
   casesApi,
   servicesApi,
@@ -37,6 +38,7 @@ export default function CaseEditPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
+  const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
 
   useEffect(() => {
     const loadCase = async () => {
@@ -162,6 +164,9 @@ export default function CaseEditPage() {
       services.map((service) => ({
         label: service.name,
         value: String(service.id),
+        description: service.personnel
+          ? `پرسنل: ${service.personnel.full_name} • ${service.personnel.phone}`
+          : "بدون پرسنل",
         disabled:
           !service.is_active && !form.service_ids.includes(String(service.id)),
       })),
@@ -174,7 +179,7 @@ export default function CaseEditPage() {
     });
   };
 
-  const save = async (finalizeAfterSave: boolean) => {
+  const save = async (finalizeAfterSave: boolean, confirmed = false) => {
     setGeneralError("");
 
     const nextErrors = validateForm();
@@ -185,12 +190,8 @@ export default function CaseEditPage() {
       return;
     }
 
-    if (
-      finalizeAfterSave &&
-      !window.confirm(
-        "پس از ثبت نهایی، این پرونده دیگر قابل ویرایش یا حذف نیست. ثبت نهایی انجام شود؟",
-      )
-    ) {
+    if (finalizeAfterSave && !confirmed) {
+      setFinalizeConfirmOpen(true);
       return;
     }
 
@@ -332,6 +333,20 @@ export default function CaseEditPage() {
           </button>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={finalizeConfirmOpen}
+        title="ثبت نهایی پرونده"
+        message="پس از ثبت نهایی، این پرونده دیگر قابل ویرایش یا حذف نیست. ثبت نهایی انجام شود؟"
+        confirmText="ثبت نهایی"
+        cancelText="انصراف"
+        variant="warning"
+        loading={loading}
+        onCancel={() => {
+          if (!loading) setFinalizeConfirmOpen(false);
+        }}
+        onConfirm={() => void save(true, true)}
+      />
     </main>
   );
 }

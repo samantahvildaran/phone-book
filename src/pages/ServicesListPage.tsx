@@ -4,9 +4,9 @@ import {
   Edit3,
   Loader2,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
+  X,
   Wrench,
 } from "lucide-react";
 import {
@@ -179,8 +179,8 @@ export default function ServicesListPage() {
               disabled={loading}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#1e1e1e]/50 dark:bg-[#111] dark:text-gray-300 dark:hover:bg-[#151515]"
             >
-              <RefreshCw size={17} />
-              پاک کردن
+              <X size={17} />
+              پاک کردن فیلترها
             </button>
           </div>
         </section>
@@ -200,11 +200,12 @@ export default function ServicesListPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[800px] text-right">
+              <table className="w-full min-w-[980px] text-right">
                 <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500 dark:border-[#1e1e1e]/50 dark:bg-[#111] dark:text-gray-400">
                   <tr>
                     <th className="px-4 py-3 font-semibold">نام خدمت</th>
                     <th className="px-4 py-3 font-semibold">توضیحات</th>
+                    <th className="px-4 py-3 font-semibold">پرسنل</th>
                     <th className="px-4 py-3 font-semibold">وضعیت</th>
                     <th className="px-4 py-3 font-semibold">ثبت‌کننده</th>
                     <th className="px-4 py-3 font-semibold">عملیات</th>
@@ -225,6 +226,10 @@ export default function ServicesListPage() {
                         <span className="line-clamp-2">
                           {service.description || "-"}
                         </span>
+                      </td>
+
+                      <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                        {service.personnel?.full_name || "-"}
                       </td>
 
                       <td className="px-4 py-3">

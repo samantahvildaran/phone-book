@@ -19,6 +19,7 @@ class QuickStoreCustomerRequest extends FormRequest
         $this->merge([
             'first_name' => $this->filled('first_name') ? trim((string) $this->input('first_name')) : null,
             'last_name' => $this->filled('last_name') ? trim((string) $this->input('last_name')) : null,
+            'gender' => $this->filled('gender') ? $this->input('gender') : 'male',
             'mobile' => $this->filled('mobile') ? CustomerPhone::forStorage($this->input('mobile')) : null,
             'phone' => $this->filled('phone') ? trim((string) $this->input('phone')) : null,
             'email' => $this->filled('email') ? trim((string) $this->input('email')) : null,
@@ -33,6 +34,7 @@ class QuickStoreCustomerRequest extends FormRequest
         return [
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
+            'gender' => ['required', Rule::in(['male', 'female'])],
             'mobile' => [
                 'required',
                 'bail',
@@ -64,6 +66,8 @@ class QuickStoreCustomerRequest extends FormRequest
             'first_name.max' => 'نام نباید بیشتر از ۱۰۰ کاراکتر باشد.',
             'last_name.string' => 'نام خانوادگی باید متنی باشد.',
             'last_name.max' => 'نام خانوادگی نباید بیشتر از ۱۰۰ کاراکتر باشد.',
+            'gender.in' => 'جنسیت انتخاب‌شده معتبر نیست.',
+            'gender.required' => 'جنسیت الزامی است.',
             'mobile.required' => 'شماره تماس الزامی است.',
             'mobile.string' => 'شماره تماس باید متنی باشد.',
             'mobile.max' => 'شماره تماس نباید بیشتر از ۲۰ کاراکتر باشد.',

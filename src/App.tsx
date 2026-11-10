@@ -16,6 +16,7 @@ import SmsLogsPage from "./pages/SmsLogsPage";
 import ServicesListPage from "./pages/ServicesListPage";
 import ServiceCreatePage from "./pages/ServiceCreatePage";
 import ServiceEditPage from "./pages/ServiceEditPage";
+import PersonnelPage from "./pages/PersonnelPage";
 import TodayServicesPage from "./pages/TodayServicesPage";
 import WeekServicesPage from "./pages/WeekServicesPage";
 import MonthServicesPage from "./pages/MonthServicesPage";
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="/services" element={<ServicesListPage />} />
           <Route path="/services/new" element={<ServiceCreatePage />} />
           <Route path="/services/:id/edit" element={<ServiceEditPage />} />
+          <Route path="/personnel" element={<PersonnelPage />} />
           <Route path="/contacts" element={<ContactsListPage />} />
           <Route path="/contacts/new" element={<ContactCreatePage />} />
           <Route path="/contacts/:id" element={<ContactDetailsPage />} />

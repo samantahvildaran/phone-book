@@ -5,6 +5,7 @@ import { contactsApi, type ContactPayload } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
 import JalaliDatePicker from "../components/ui/JalaliDatePicker";
+import RadioGroup, { customerGenderOptions } from "../components/ui/RadioGroup";
 import { useToast } from "../components/ui/ToastProvider";
 import {
   email,
@@ -19,6 +20,7 @@ import {
 type ContactFormState = {
   first_name: string;
   last_name: string;
+  gender: "male" | "female" | "";
   mobile: string;
   phone: string;
   email: string;
@@ -36,6 +38,7 @@ type ContactFormState = {
 const initialForm: ContactFormState = {
   first_name: "",
   last_name: "",
+  gender: "male",
   mobile: "",
   phone: "",
   email: "",
@@ -86,6 +89,7 @@ export default function ContactCreatePage() {
         maxLength(100, "نام خانوادگی نباید بیشتر از ۱۰۰ کاراکتر باشد."),
       ],
       mobile: [
+        required("شماره موبایل الزامی است."),
         mobile("شماره تماس باید فقط شامل ارقام باشد."),
       ],
       phone: [maxLength(20, "شماره تلفن نباید بیشتر از ۲۰ کاراکتر باشد.")],
@@ -118,6 +122,7 @@ export default function ContactCreatePage() {
     const payload: ContactPayload = {
       first_name: form.first_name.trim(),
       last_name: form.last_name.trim(),
+      gender: form.gender || null,
       mobile: form.mobile.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
@@ -184,7 +189,8 @@ export default function ContactCreatePage() {
           />
 
           <TextInput
-            label="شماره موبایل (اختیاری)"
+            label="شماره موبایل"
+            required
             value={form.mobile}
             onChange={(e) => updateField("mobile", e.target.value)}
             placeholder="09، 9، 02 یا هر شماره معتبر"
@@ -201,6 +207,17 @@ export default function ContactCreatePage() {
             dir="ltr"
             className="text-left"
             error={errors.phone}
+          />
+
+          <RadioGroup
+            label="جنسیت"
+            value={form.gender}
+            options={customerGenderOptions}
+            required
+            onChange={(value) =>
+              updateField("gender", value as ContactFormState["gender"])
+            }
+            className="md:col-span-2"
           />
 
           <TextInput

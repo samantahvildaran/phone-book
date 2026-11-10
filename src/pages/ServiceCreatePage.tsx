@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Loader2, Save, Wrench } from "lucide-react";
-import { servicesApi, type ServicePayload } from "../lib/api-client";
+import { personnelApi, servicesApi, type Personnel, type ServicePayload } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
 import Checkbox from "../components/ui/Checkbox";
+import Dropdown, { type DropdownOption } from "../components/ui/Dropdown";
 import { useToast } from "../components/ui/ToastProvider";
 import {
   hasErrors,
@@ -17,12 +18,14 @@ import {
 type ServiceFormState = {
   name: string;
   description: string;
+  personnel_id: string;
   is_active: boolean;
 };
 
 const initialForm: ServiceFormState = {
   name: "",
   description: "",
+  personnel_id: "",
   is_active: true,
 };
 
@@ -34,6 +37,21 @@ export default function ServiceCreatePage() {
   const [errors, setErrors] = useState<ValidationErrors<ServiceFormState>>({});
   const [loading, setLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
+  const [personnel, setPersonnel] = useState<Personnel[]>([]);
+  const [personnelLoading, setPersonnelLoading] = useState(true);
+
+  useEffect(() => {
+    personnelApi.list({ limit: 100 })
+      .then((response) => setPersonnel(response.data || []))
+      .catch(() => setPersonnel([]))
+      .finally(() => setPersonnelLoading(false));
+  }, []);
+
+  const personnelOptions: DropdownOption[] = personnel.map((item) => ({
+    value: String(item.id),
+    label: item.full_name,
+    description: `${item.position} • ${item.phone}`,
+  }));
 
   const updateField = <K extends keyof ServiceFormState>(
     key: K,
@@ -77,6 +95,7 @@ export default function ServiceCreatePage() {
     const payload: ServicePayload = {
       name: form.name.trim(),
       description: form.description.trim(),
+      personnel_id: form.personnel_id ? Number(form.personnel_id) : null,
       is_active: form.is_active,
     };
 
@@ -150,6 +169,19 @@ export default function ServiceCreatePage() {
             placeholder="توضیحات خدمت..."
             rows={5}
             error={errors.description}
+            containerClassName="md:col-span-2"
+          />
+
+          <Dropdown
+            label="پرسنل خدمت"
+            value={form.personnel_id}
+            options={personnelOptions}
+            onChange={(value) => updateField("personnel_id", value)}
+            placeholder="انتخاب پرسنل خدمت"
+            searchable
+            searchPlaceholder="جستجوی نام، سمت یا شماره..."
+            loading={personnelLoading}
+            helper="اختیاری"
             containerClassName="md:col-span-2"
           />
 

@@ -33,6 +33,7 @@ class StoreServiceRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255', 'unique:services,name'],
             'description' => ['nullable', 'string'],
+            'personnel_id' => ['nullable', 'integer', 'exists:personnel,id'],
             'is_active' => ['nullable', 'boolean'],
         ];
     }
