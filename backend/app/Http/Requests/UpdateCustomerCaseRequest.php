@@ -102,7 +102,7 @@ class UpdateCustomerCaseRequest extends FormRequest
       'other_costs' => ['nullable', 'numeric', 'min:0'],
       'receipt_type' => ['nullable', 'string', 'max:100'],
       'total_amount' => ['nullable', 'numeric', 'min:0'],
-      'payment_method' => ['nullable', Rule::in(['cash', 'check', 'card_reader'])],
+      'payment_method' => ['nullable', Rule::in(['cash', 'check', 'card_reader', 'bank_transfer', 'debt'])],
 
       'mission_end_time' => ['nullable', 'date_format:H:i'],
       'mission_end_date' => ['nullable', 'date'],

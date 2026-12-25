@@ -73,7 +73,9 @@ function toEnglishDigits(value: string) {
 function parseGregorian(value?: string) {
   if (!value) return null;
 
-  const parts = value.split("-").map(Number);
+  const date = toEnglishDigits(value.trim()).match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
+  if (!date) return null;
+  const parts = date.slice(1).map(Number);
 
   if (parts.length !== 3) return null;
 

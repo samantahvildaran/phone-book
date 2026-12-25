@@ -33,9 +33,9 @@ function getStatusLabel(status?: string | null) {
     case "pending":
       return "در انتظار";
     case "sent":
-      return "ارسال شده";
+      return "پذیرفته‌شده توسط سرویس";
     case "failed":
-      return "ناموفق";
+      return "ارسال ناموفق";
     default:
       return status || "-";
   }
@@ -63,8 +63,8 @@ function formatDate(value?: string | null) {
 const statusOptions = [
   { label: "همه وضعیت‌ها", value: "" },
   { label: "در انتظار", value: "pending" },
-  { label: "ارسال شده", value: "sent" },
-  { label: "ناموفق", value: "failed" },
+  { label: "پذیرفته‌شده توسط سرویس", value: "sent" },
+  { label: "ارسال ناموفق", value: "failed" },
 ];
 
 export default function SmsLogsPage() {

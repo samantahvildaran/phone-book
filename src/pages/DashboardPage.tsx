@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   contactsApi,
+  CONTACTS_PAGE_SIZE,
   dashboardApi,
   type Contact,
   type DashboardStats,
@@ -377,7 +378,6 @@ function ContactsQuickList({
           }}
           placeholder="جستجو براساس نام یا شماره..."
           rightIcon={<Search size={18} />}
-          disabled={loading}
         />
 
         <button
@@ -719,51 +719,41 @@ export default function DashboardPage() {
     }
   };
 
-  const loadContacts = async () => {
-    setContactsLoading(true);
-
-    try {
-      const response = await contactsApi.list({
-        search: contactsServerSearch,
-        page: 1,
-        limit: 12,
-      });
-
-      setContacts(response.data || []);
-    } catch (err: any) {
-      toast.error(err?.message || "خطا در دریافت مشتریان");
-    } finally {
-      setContactsLoading(false);
-    }
-  };
-
   useEffect(() => {
     loadDashboard();
   }, []);
 
   useEffect(() => {
-    loadContacts();
+    const timer = window.setTimeout(() => {
+      setContactsServerSearch(contactsSearch.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [contactsSearch]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setContactsLoading(true);
+    const loadContacts = async () => {
+      try {
+        const response = await contactsApi.list({
+          search: contactsServerSearch,
+          page: 1,
+          limit: CONTACTS_PAGE_SIZE,
+        });
+        if (!cancelled) setContacts(response.data || []);
+      } catch (err: any) {
+        if (!cancelled) {
+          setContacts([]);
+          toast.error(err?.message || "خطا در دریافت مشتریان");
+        }
+      } finally {
+        if (!cancelled) setContactsLoading(false);
+      }
+    };
+    void loadContacts();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactsServerSearch]);
-
-  const filteredContacts = useMemo(() => {
-    const q = contactsSearch.trim().toLowerCase();
-
-    if (!q) return contacts;
-
-    return contacts.filter((item) => {
-      const fullName = getFullName(item).toLowerCase();
-
-      return (
-        fullName.includes(q) ||
-        item.first_name?.toLowerCase().includes(q) ||
-        item.last_name?.toLowerCase().includes(q) ||
-        item.mobile?.toLowerCase().includes(q) ||
-        item.phone?.toLowerCase().includes(q) ||
-        item.company?.toLowerCase().includes(q)
-      );
-    });
-  }, [contacts, contactsSearch]);
 
   const handleContactsSearch = () => {
     setContactsServerSearch(contactsSearch.trim());
@@ -872,7 +862,7 @@ export default function DashboardPage() {
       </section>
 
       <ContactsQuickList
-        contacts={filteredContacts}
+        contacts={contacts}
         loading={contactsLoading}
         search={contactsSearch}
         onSearchChange={setContactsSearch}

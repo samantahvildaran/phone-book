@@ -13,19 +13,7 @@ class AsteriskService
 {
     public function normalizePhone(?string $number): string
     {
-        $number = preg_replace('/[^\d+]/u', '', (string) $number) ?? '';
-
-        if (str_starts_with($number, '+98')) {
-            return '0' . substr($number, 3);
-        }
-        if (str_starts_with($number, '0098')) {
-            return '0' . substr($number, 4);
-        }
-        if (str_starts_with($number, '98') && strlen($number) >= 12) {
-            return '0' . substr($number, 2);
-        }
-
-        return ltrim($number, '+');
+        return CustomerPhone::local((string) $number);
     }
 
     public function prepareOutboundNumber(string $number): string
@@ -33,8 +21,14 @@ class AsteriskService
         $normalized = $this->normalizePhone($number);
         $prefix = (string) config('services.asterisk.outbound_prefix', '9');
 
-        if (preg_match('/^\d{1,4}$/', $normalized)) {
+        if ($normalized === '' || preg_match('/^\d{1,4}$/', $normalized)) {
             return $normalized;
+        }
+
+        // An eight-digit local landline can itself start with 9. That digit
+        // belongs to the subscriber number, not to the outside-line prefix.
+        if (preg_match('/^[0-9]{8}$/D', $normalized)) {
+            return $prefix . $normalized;
         }
 
         if ($prefix !== '' && str_starts_with($normalized, $prefix)) {
@@ -57,6 +51,10 @@ class AsteriskService
             return $normalized;
         }
 
+        if (strlen($normalized) === strlen($prefix) + 8 && str_starts_with($normalized, $prefix)) {
+            return $normalized;
+        }
+
         return $prefix . $normalized;
     }
 
@@ -74,7 +72,7 @@ class AsteriskService
             return $exact;
         }
 
-        $variants = CustomerPhone::variants($normalized);
+        $variants = CustomerPhone::variants($number);
 
         return $query->whereIn('mobile', $variants)->orWhereIn('phone', $variants)->first();
     }
@@ -120,7 +118,7 @@ class AsteriskService
 
         return $number === '' ? null : [
             'number' => $number,
-            'unique_id' => $event['Uniqueid'] ?? $event['Linkedid'] ?? null,
+            'unique_id' => $event['Linkedid'] ?? $event['Uniqueid'] ?? null,
             'extension' => $event['Exten'] ?? $event['Extension'] ?? null,
             'channel' => $event['Channel'] ?? null,
             'status' => 'ringing',
@@ -130,7 +128,7 @@ class AsteriskService
      * Listen to AMI events forever (for daemon mode)
      * Calls $callback when incoming call detected
      */
-    public function listenForIncomingCalls(callable $callback): void
+    public function listenForIncomingCalls(callable $callback, ?callable $heartbeat = null): void
     {
         $socket = $this->connectAmi(events: true);
 
@@ -138,43 +136,48 @@ class AsteriskService
 
         $event = [];
 
-        while (!feof($socket)) {
-            $line = fgets($socket, 4096);
-
-            if ($line === false) {
-                usleep(10000);
-                continue;
-            }
-
-            $line = trim($line);
-
-            if ($line === '') {
-                if (!empty($event) && $this->isIncomingEvent($event)) {
-                    $number = $this->normalizeIncomingPhone($event['CallerIDNum'] ?? '');
-
-                    if ($number !== '') {
-                        $call = [
-                            'number' => $number,
-                            'unique_id' => $event['Uniqueid'] ?? $event['Linkedid'] ?? null,
-                            'extension' => $event['Exten'] ?? $event['Extension'] ?? null,
-                            'channel' => $event['Channel'] ?? null,
-                            'status' => 'ringing',
-                        ];
-
-                        $callback($call);
-                    }
+        try {
+            while (!feof($socket)) {
+                if ($heartbeat !== null) {
+                    $heartbeat();
                 }
-                $event = [];
-                continue;
-            }
+                $line = fgets($socket, 4096);
 
-            if (str_contains($line, ':')) {
-                [$key, $value] = explode(':', $line, 2);
-                $event[trim($key)] = trim($value);
+                if ($line === false) {
+                    usleep(10000);
+                    continue;
+                }
+
+                $line = trim($line);
+
+                if ($line === '') {
+                    if (!empty($event) && $this->isIncomingEvent($event)) {
+                        $number = $this->normalizeIncomingPhone($event['CallerIDNum'] ?? '');
+
+                        if ($number !== '') {
+                            $call = [
+                                'number' => $number,
+                                'unique_id' => $event['Linkedid'] ?? $event['Uniqueid'] ?? null,
+                                'extension' => $event['Exten'] ?? $event['Extension'] ?? null,
+                                'channel' => $event['Channel'] ?? null,
+                                'status' => 'ringing',
+                            ];
+
+                            $callback($call);
+                        }
+                    }
+                    $event = [];
+                    continue;
+                }
+
+                if (str_contains($line, ':')) {
+                    [$key, $value] = explode(':', $line, 2);
+                    $event[trim($key)] = trim($value);
+                }
             }
+        } finally {
+            $this->logoffAmi($socket);
         }
-
-        $this->logoffAmi($socket);
     }
 
     private function log(string $message): void
@@ -375,44 +378,44 @@ class AsteriskService
 
     private function isIncomingEvent(array $event): bool
     {
-        $number = $event['CallerIDNum'] ?? '';
-        $state = strtolower($event['ChannelStateDesc'] ?? '');
-        $name = strtolower($event['Event'] ?? '');
+        $number = $this->normalizePhone($event['CallerIDNum'] ?? '');
+        $state = strtolower((string) ($event['ChannelStateDesc'] ?? ''));
+        $name = strtolower((string) ($event['Event'] ?? ''));
         $extension = (string) ($event['Exten'] ?? $event['Extension'] ?? '');
+        $destination = (string) ($event['DestChannel'] ?? '');
+        $channel = (string) ($event['Channel'] ?? '');
+        $context = strtolower((string) ($event['Context'] ?? ''));
         $configuredExtension = trim((string) config('services.asterisk.incoming_extension', ''));
         $channelPrefix = trim((string) config('services.asterisk.incoming_channel_prefix', ''));
-        $channel = (string) ($event['Channel'] ?? '');
-        $normalizedNumber = $this->normalizePhone($number);
+        $outboundContext = strtolower((string) config('services.asterisk.context', 'from-internal'));
 
-        if ($number === '' || in_array($number, ['<unknown>', 'unknown'], true)) {
+        if (!preg_match('/^[0-9]{5,20}$/D', $number) || Cache::has($this->outboundMarkerKey($number))) {
+            return false;
+        }
+        if (!in_array($name, ['newchannel', 'newstate', 'dialbegin'], true)) {
+            return false;
+        }
+        if ($name === 'newstate' && !in_array($state, ['ring', 'ringing'], true)) {
+            return false;
+        }
+        if ($context !== '' && $context === $outboundContext) {
             return false;
         }
 
-        if (preg_match('/^\d{1,4}$/', $number)) {
-            return false;
+        $normalizeChannel = static fn (string $value): string => preg_replace('/^pjsip\//i', 'sip/', strtolower($value)) ?? strtolower($value);
+        $trustedTrunk = $channelPrefix !== '' && str_starts_with($normalizeChannel($channel), $normalizeChannel($channelPrefix));
+        $incomingContext = preg_match('/^(?:from-(?:trunk|pstn|did)|ext-did)(?:[-_].*)?$/D', $context) === 1;
+        $matchesExtension = $configuredExtension !== '' && (
+            $extension === $configuredExtension
+            || preg_match('/^(?:PJSIP|SIP|Local)\/' . preg_quote($configuredExtension, '/') . '(?:[-@;]|$)/i', $destination) === 1
+        );
+
+        if ($trustedTrunk || $incomingContext) {
+            return true;
         }
 
-        if ($normalizedNumber !== '' && Cache::has($this->outboundMarkerKey($normalizedNumber))) {
-            return false;
-        }
-
-        // An external dialled extension is an outbound leg, even when its
-        // channel is the same trunk used for inbound calls.
-        if ($extension !== '' && ! preg_match('/^\d{1,4}$/', $extension)) {
-            return false;
-        }
-
-        if ($configuredExtension !== '' && $extension !== '' && $extension !== $configuredExtension) {
-            return false;
-        }
-
-        if ($channelPrefix !== '' && $channel !== '') {
-            if (stripos($channel, $channelPrefix) !== 0) {
-                return false;
-            }
-        }
-
-        return $state === 'ringing' || in_array($name, ['newstate', 'dialbegin', 'newchannel'], true);
+        return $channelPrefix === '' && ($configuredExtension === '' || $matchesExtension)
+            && ($name === 'dialbegin' || in_array($state, ['ring', 'ringing'], true));
     }
 
     private function outboundMarkerKey(string $number): string

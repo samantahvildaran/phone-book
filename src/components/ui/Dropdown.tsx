@@ -17,6 +17,7 @@ type DropdownProps = {
   placeholder?: string;
   value?: string;
   options: DropdownOption[];
+  selectedOption?: DropdownOption;
   onChange: (value: string, option: DropdownOption) => void;
   error?: string;
   helper?: string;
@@ -48,6 +49,7 @@ export default function Dropdown({
   placeholder = "انتخاب کنید",
   value,
   options,
+  selectedOption: retainedOption,
   onChange,
   error,
   helper,
@@ -69,7 +71,8 @@ export default function Dropdown({
   const [search, setSearch] = useState("");
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
 
-  const selectedOption = options.find((item) => item.value === value);
+  const selectedOption = options.find((item) => item.value === value) ??
+    (retainedOption?.value === value ? retainedOption : undefined);
 
   const filteredOptions = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -220,6 +223,9 @@ export default function Dropdown({
                     onChange={(event) => {
                       setSearch(event.target.value);
                       onSearchChange?.(event.target.value);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
                     }}
                     placeholder={searchPlaceholder}
                     autoFocus

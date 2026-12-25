@@ -10,6 +10,8 @@ use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
 use App\Models\CustomerPhone;
 use App\Services\WelcomeSmsService;
+use App\Support\CatalogSearch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,8 @@ use Throwable;
 
 class CustomerController extends Controller
 {
+    private const DEFAULT_PAGE_SIZE = 50;
+
     public function publicLookup(Request $request): JsonResponse
     {
         $number = trim((string) $request->query('number', ''));
@@ -74,13 +78,16 @@ class CustomerController extends Controller
 
     public function publicIndex(Request $request): JsonResponse
     {
-        $perPage = (int) $request->query('per_page', 20);
-        $perPage = $perPage > 0 ? min($perPage, 100) : 20;
+        $perPage = (int) $request->query('per_page', $request->query('limit', self::DEFAULT_PAGE_SIZE));
+        $perPage = $perPage > 0 ? min($perPage, 100) : self::DEFAULT_PAGE_SIZE;
+        $search = trim((string) $request->query('search', ''));
 
-        $customers = Customer::query()
+        $query = Customer::query()
             ->select(['id', 'first_name', 'last_name', 'mobile', 'phone', 'address'])
-            ->orderBy('id')
-            ->paginate($perPage);
+            ->orderBy('id');
+
+        $this->applySearch($query, $search, false);
+        $customers = $query->paginate($perPage);
 
         return response()->json([
             'success' => true,
@@ -108,35 +115,14 @@ class CustomerController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
-        $limit = (int) $request->query('limit', 30);
-        $limit = $limit > 0 ? min($limit, 100) : 30;
+        $limit = (int) $request->query('limit', $request->query('per_page', self::DEFAULT_PAGE_SIZE));
+        $limit = $limit > 0 ? min($limit, 100) : self::DEFAULT_PAGE_SIZE;
 
         $query = Customer::query()
             ->with(['creator:id,name,username', 'service:id,name', 'services:id,name,is_active'])
             ->latest('id');
 
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhereRaw(
-                        "CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')) like ?",
-                        ["%{$search}%"]
-                    )
-                    ->orWhere('mobile', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('company', 'like', "%{$search}%")
-                    ->orWhere('acquaintance_type', 'like', "%{$search}%")
-                    ->orWhere('national_code', 'like', "%{$search}%")
-                    ->orWhere('postal_code', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('services', function ($serviceQuery) use ($search) {
-                        $serviceQuery->where('services.name', 'like', "%{$search}%");
-                    });
-            });
-        }
+        $this->applySearch($query, $search, true, $request->query('scope') === 'lookup');
 
         $customers = $query->paginate($limit);
 
@@ -151,6 +137,83 @@ class CustomerController extends Controller
                 'total' => $customers->total(),
             ],
         ]);
+    }
+
+    /** Search the complete customer query before pagination. Public search uses only public fields. */
+    private function applySearch(Builder $query, string $search, bool $includePrivateFields, bool $lookupOnly = false): void
+    {
+        $search = trim(preg_replace('/\s+/u', ' ', strtr($search, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            'ي' => 'ی', 'ى' => 'ی', 'ك' => 'ک',
+        ])) ?? $search);
+
+        if ($search === '') {
+            return;
+        }
+
+        // Escape LIKE wildcards; user input is always a literal substring.
+        $pattern = static fn (string $value): string => '%' . strtr($value, [
+            '!' => '!!', '%' => '!%', '_' => '!_',
+        ]) . '%';
+        $normalized = static fn (string $column): string => CatalogSearch::column($column);
+        $terms = explode(' ', $search);
+        $columns = $lookupOnly ? [] : ['mobile', 'phone', 'address'];
+        if ($includePrivateFields && !$lookupOnly) {
+            array_push($columns, 'email', 'company', 'acquaintance_type', 'national_code', 'postal_code', 'description');
+        }
+
+        $query->where(function (Builder $q) use ($search, $pattern, $normalized, $terms, $columns, $includePrivateFields, $lookupOnly) {
+            // Every name token must match, even when first/last name are stored separately.
+            // This also avoids the database-specific CONCAT used previously.
+            $q->where(function (Builder $names) use ($terms, $pattern, $normalized) {
+                foreach ($terms as $term) {
+                    $names->where(function (Builder $part) use ($term, $pattern, $normalized) {
+                        $part->whereRaw($normalized('first_name') . " LIKE ? ESCAPE '!'", [$pattern($term)])
+                            ->orWhereRaw($normalized('last_name') . " LIKE ? ESCAPE '!'", [$pattern($term)]);
+                    });
+                }
+            });
+
+            foreach ($columns as $column) {
+                $q->orWhereRaw($normalized($column) . " LIKE ? ESCAPE '!'", [$pattern($search)]);
+            }
+
+            // Accept Persian/Arabic digits, formatted numbers and international/mobile variants.
+            if (preg_match('/^[+0-9\s()\-]+$/D', $search)) {
+                $digits = preg_replace('/[^0-9]/', '', $search) ?? '';
+                if ($digits !== '') {
+                    $variants = [$digits];
+                    if (preg_match('/^(?:0098|98)([1-9][0-9]{9})$/D', $digits, $matches)) {
+                        $variants[] = '0' . $matches[1];
+                    } elseif (preg_match('/^90[0-9]{10}$/D', $digits)) {
+                        $variants[] = substr($digits, 1);
+                    }
+                    foreach ($variants as $number) {
+                        foreach (['mobile', 'phone'] as $column) {
+                            $phoneColumn = $normalized($column);
+                            foreach ([' ', '-', '(', ')', '+'] as $separator) {
+                                $phoneColumn = "REPLACE($phoneColumn, '$separator', '')";
+                            }
+                            $q->orWhereRaw($phoneColumn . " LIKE ? ESCAPE '!'", [$pattern($number)]);
+                        }
+                    }
+                    foreach ($variants as $number) {
+                        if (strlen($number) >= 10) {
+                            $q->orWhereIn('mobile', CustomerPhone::variants($number));
+                        }
+                    }
+                }
+            }
+
+            if ($includePrivateFields && !$lookupOnly) {
+                $q->orWhereHas('services', function (Builder $services) use ($search, $pattern, $normalized) {
+                    $services->whereRaw($normalized('services.name') . " LIKE ? ESCAPE '!'", [$pattern($search)]);
+                });
+            }
+        });
     }
 
     public function quickStore(QuickStoreCustomerRequest $request): JsonResponse

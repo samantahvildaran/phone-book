@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   Edit3,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   contactsApi,
+  CONTACTS_PAGE_SIZE,
   normalizeSmsMobile,
   smsApi,
   type Contact,
@@ -86,7 +87,7 @@ export default function ContactsListPage() {
   const [serverSearch, setServerSearch] = useState("");
 
   const [page, setPage] = useState(1);
-  const [limit] = useState(30);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -106,60 +107,47 @@ export default function ContactsListPage() {
   const [smsSuccess, setSmsSuccess] = useState("");
   const [smsConfirmOpen, setSmsConfirmOpen] = useState(false);
 
-  const loadContacts = async () => {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setServerSearch(search.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     setError("");
 
-    try {
-      const response = await contactsApi.list({
-        search: serverSearch,
-        page,
-        limit,
-      });
-
-      setContacts(response.data || []);
-      setMeta(response.meta || null);
-    } catch (err: any) {
-      const message = err?.message || "خطا در دریافت مشتریان";
-
-      setError(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadContacts();
+    const loadContacts = async () => {
+      try {
+        const response = await contactsApi.list({
+          search: serverSearch,
+          page,
+          limit: CONTACTS_PAGE_SIZE,
+        });
+        if (cancelled) return;
+        setContacts(response.data || []);
+        setMeta(response.meta || null);
+      } catch (err: any) {
+        if (cancelled) return;
+        const message = err?.message || "خطا در دریافت مشتریان";
+        setError(message);
+        toast.error(message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void loadContacts();
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverSearch, page]);
-
-  const filteredContacts = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    if (!q) return contacts;
-
-    return contacts.filter((item) => {
-      const fullName = getFullName(item).toLowerCase();
-
-      return (
-        fullName.includes(q) ||
-        item.first_name?.toLowerCase().includes(q) ||
-        item.last_name?.toLowerCase().includes(q) ||
-        item.mobile?.toLowerCase().includes(q) ||
-        item.phone?.toLowerCase().includes(q) ||
-        item.company?.toLowerCase().includes(q) ||
-        item.email?.toLowerCase().includes(q) ||
-        item.acquaintance_type?.toLowerCase().includes(q) ||
-        item.address?.toLowerCase().includes(q) ||
-        item.description?.toLowerCase().includes(q)
-      );
-    });
-  }, [contacts, search]);
+  }, [serverSearch, page, reloadKey]);
 
   const handleServerSearch = () => {
     setPage(1);
     setServerSearch(search.trim());
+    setReloadKey((key) => key + 1);
   };
 
   const handleClearSearch = () => {
@@ -220,7 +208,7 @@ export default function ContactsListPage() {
       setQuickErrors(emptyQuickErrors);
       setPage(1);
 
-      await loadContacts();
+      setReloadKey((key) => key + 1);
     } catch (err: any) {
       const message = err?.message || "ثبت سریع مشتری انجام نشد.";
 
@@ -253,7 +241,8 @@ export default function ContactsListPage() {
     try {
       await contactsApi.remove(deleteTarget.id);
 
-      setContacts((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      if (contacts.length === 1 && page > 1) setPage((prev) => Math.max(1, prev - 1));
+      setReloadKey((key) => key + 1);
 
       toast.success("مشتری با موفقیت حذف شد.");
       setDeleteTarget(null);
@@ -494,7 +483,6 @@ export default function ContactsListPage() {
               placeholder="جستجو براساس نام، شماره همراه، شماره ثابت..."
               rightIcon={<Search size={18} />}
               containerClassName="flex-1"
-              disabled={loading}
             />
 
             <button
@@ -528,7 +516,7 @@ export default function ContactsListPage() {
             <div className="p-6 text-center text-sm text-red-600 dark:text-red-400">
               {error}
             </div>
-          ) : filteredContacts.length === 0 ? (
+          ) : contacts.length === 0 ? (
             <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
               مشتری‌ای یافت نشد.
             </div>
@@ -548,7 +536,7 @@ export default function ContactsListPage() {
                 </thead>
 
                 <tbody className="divide-y divide-gray-100 text-sm dark:divide-[#1e1e1e]/50">
-                  {filteredContacts.map((contact) => (
+                  {contacts.map((contact) => (
                     <tr
                       key={contact.id}
                       className="transition hover:bg-gray-50 dark:hover:bg-[#111]"

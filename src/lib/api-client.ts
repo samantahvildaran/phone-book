@@ -4,6 +4,9 @@ import { clearAuthStorage, redirectToLogin } from "./utils";
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
+export const CONTACTS_PAGE_SIZE = 50;
+export const CATALOG_PAGE_SIZE = 50;
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -378,7 +381,7 @@ export const serviceRequestsApi = {
           period: params.period || undefined,
           search: params.search || undefined,
           page: params.page || undefined,
-          limit: params.limit || 30,
+          limit: params.limit || CATALOG_PAGE_SIZE,
         },
       },
     );
@@ -521,24 +524,15 @@ export function normalizeSmsMobile(value: string) {
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/\D/g, "");
 
-  if (/^989\d{9}$/.test(normalizedDigits)) {
-    return `0${normalizedDigits.slice(2)}`;
-  }
-
-  if (/^00989\d{9}$/.test(normalizedDigits)) {
-    return `0${normalizedDigits.slice(4)}`;
-  }
-
-  if (/^9\d{11}$/.test(normalizedDigits)) {
-    return normalizedDigits.slice(1);
-  }
-
-  if (/^9\d{9}$/.test(normalizedDigits)) {
-    return `0${normalizedDigits}`;
-  }
-
+  const international = normalizedDigits.match(/^9*(?:0098|98)(9[0-9]{9})$/);
+  if (international) return `0${international[1]}`;
+  const local = normalizedDigits.match(/^9*(09[0-9]{9})$/);
+  if (local) return local[1];
+  const bare = normalizedDigits.match(/^9*(9[0-9]{9})$/);
+  if (bare) return `0${bare[1]}`;
   return normalizedDigits;
 }
+
 export type SendSmsPayload = {
   mobile: string;
   message: string;
@@ -596,12 +590,13 @@ function cleanServicePayload(payload: ServicePayload) {
 }
 
 export const personnelApi = {
-  list: async (params?: { search?: string; page?: number; limit?: number }) => {
+  list: async (params?: { search?: string; page?: number; limit?: number; ids?: number[] }) => {
     const response = await apiClient.get<PersonnelListResponse>("/personnel", {
       params: {
         search: params?.search || undefined,
         page: params?.page || undefined,
-        limit: params?.limit || 100,
+        limit: params?.limit || CATALOG_PAGE_SIZE,
+        ids: params?.ids?.length ? params.ids.join(",") : undefined,
       },
     });
 
@@ -630,12 +625,14 @@ export const personnelApi = {
 };
 
 export const servicesApi = {
-  list: async (params?: { search?: string; page?: number; limit?: number }) => {
+  list: async (params?: { search?: string; page?: number; limit?: number; ids?: number[]; activeOnly?: boolean }) => {
     const response = await apiClient.get<ServicesResponse>("/services", {
       params: {
         search: params?.search || undefined,
         page: params?.page || undefined,
-        limit: params?.limit || 30,
+        limit: params?.limit || CATALOG_PAGE_SIZE,
+        ids: params?.ids?.length ? params.ids.join(",") : undefined,
+        active_only: params?.activeOnly ? 1 : undefined,
       },
     });
 
@@ -744,12 +741,14 @@ export const authApi = {
 };
 
 export const contactsApi = {
-  list: async (params?: { search?: string; page?: number; limit?: number }) => {
+  list: async (params?: { search?: string; page?: number; limit?: number; scope?: "lookup"; signal?: AbortSignal }) => {
     const response = await apiClient.get<ContactsResponse>("/customers", {
+      signal: params?.signal,
       params: {
+        scope: params?.scope,
         search: params?.search || undefined,
         page: params?.page || undefined,
-        limit: params?.limit || 30,
+        limit: params?.limit || CONTACTS_PAGE_SIZE,
       },
     });
 
@@ -854,9 +853,8 @@ export const usersApi = {
 };
 
 export const voipApi = {
-  incoming: async () => {
-    const response =
-      await apiClient.get<IncomingCallResponse>("/voip/incoming");
+  incoming: async (after?: string) => {
+    const response = await apiClient.get<IncomingCallResponse>("/voip/incoming", { params: { after: after || undefined } });
     return response.data;
   },
 
@@ -1110,7 +1108,7 @@ export type CustomerCase = {
   other_costs: number | string | null;
   receipt_type: string | null;
   total_amount: number | string | null;
-  payment_method: "cash" | "check" | "card_reader" | null;
+  payment_method: "cash" | "check" | "card_reader" | "bank_transfer" | "debt" | null;
   mission_end_time: string | null;
   mission_end_date: string | null;
   doctor_recommendations: string | null;
@@ -1168,7 +1166,7 @@ export type CustomerCasePayload = {
   other_costs?: string | number | null;
   receipt_type?: string | null;
   total_amount?: string | number | null;
-  payment_method?: "cash" | "check" | "card_reader" | "" | null;
+  payment_method?: "cash" | "check" | "card_reader" | "bank_transfer" | "debt" | "" | null;
   mission_end_time?: string | null;
   mission_end_date?: string | null;
   doctor_recommendations?: string | null;
@@ -1192,6 +1190,7 @@ export type CustomerCasesResponse = {
 export type CustomerCaseResponse = {
   success: boolean;
   message: string;
+  sms_warning?: string | null;
   data: CustomerCase;
 };
 
@@ -1224,9 +1223,9 @@ function cleanCustomerCasePayload(payload: CustomerCasePayload) {
     ),
     status: payload.status,
     case_number: cleanOptionalCaseText(payload.case_number),
-    case_date: cleanOptionalCaseText(payload.case_date),
+    case_date: payload.case_date === undefined ? undefined : cleanOptionalCaseText(payload.case_date),
     admission_type: cleanOptionalCaseText(payload.admission_type),
-    mission_date: cleanOptionalCaseText(payload.mission_date),
+    mission_date: payload.mission_date === undefined ? undefined : cleanOptionalCaseText(payload.mission_date),
     contact_time: cleanOptionalCaseText(payload.contact_time),
     action_time: cleanOptionalCaseText(payload.action_time),
     subscription_code: cleanOptionalCaseText(payload.subscription_code),
@@ -1257,7 +1256,7 @@ function cleanCustomerCasePayload(payload: CustomerCasePayload) {
     total_amount: cleanOptionalCaseNumber(payload.total_amount),
     payment_method: payload.payment_method || null,
     mission_end_time: cleanOptionalCaseText(payload.mission_end_time),
-    mission_end_date: cleanOptionalCaseText(payload.mission_end_date),
+    mission_end_date: payload.mission_end_date === undefined ? undefined : cleanOptionalCaseText(payload.mission_end_date),
     doctor_recommendations: cleanOptionalCaseText(
       payload.doctor_recommendations,
     ),
@@ -1273,7 +1272,7 @@ export const casesApi = {
     customer_id?: number;
     service_id?: number;
     status?: CustomerCaseStatus;
-    payment_method?: "cash" | "check" | "card_reader";
+    payment_method?: "cash" | "check" | "card_reader" | "bank_transfer" | "debt";
     page?: number;
     limit?: number;
   }) => {

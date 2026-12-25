@@ -17,12 +17,16 @@ export type MultiSelectOption = {
   disabled?: boolean;
 };
 
-type MultiSelectProps = {
+export type MultiSelectProps = {
   label?: string;
   placeholder?: string;
   searchPlaceholder?: string;
   value: string[];
   options: MultiSelectOption[];
+  selectedOptions?: MultiSelectOption[];
+  onSearchChange?: (value: string) => void;
+  filterLocally?: boolean;
+  emptyText?: string;
   onChange: (value: string[]) => void;
   error?: string;
   helper?: string;
@@ -38,6 +42,10 @@ export default function MultiSelect({
   searchPlaceholder = "جستجوی خدمات...",
   value,
   options,
+  selectedOptions: retainedOptions,
+  onSearchChange,
+  filterLocally = true,
+  emptyText = "خدمتی با این عبارت پیدا نشد.",
   onChange,
   error,
   helper,
@@ -55,14 +63,14 @@ export default function MultiSelect({
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const selectedOptions = useMemo(
-    () => options.filter((option) => value.includes(option.value)),
-    [options, value],
+    () => value.map((id) => options.find((option) => option.value === id) ?? retainedOptions?.find((option) => option.value === id) ?? { value: id, label: `خدمت ${id}` }),
+    [options, retainedOptions, value],
   );
 
   const filteredOptions = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return options;
+    if (!query || !filterLocally) return options;
 
     return options.filter((option) => {
       return (
@@ -71,20 +79,21 @@ export default function MultiSelect({
         option.description?.toLowerCase().includes(query)
       );
     });
-  }, [options, search]);
+  }, [options, search, filterLocally]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (!wrapperRef.current?.contains(event.target as Node)) {
         setOpen(false);
         setSearch("");
+        onSearchChange?.("");
         setActiveIndex(-1);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [onSearchChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,8 +103,13 @@ export default function MultiSelect({
     );
     setActiveIndex(firstEnabledIndex);
 
-    window.setTimeout(() => searchRef.current?.focus(), 0);
   }, [open, filteredOptions]);
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => searchRef.current?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
   const toggleOption = (option: MultiSelectOption) => {
     if (disabled || option.disabled) return;
@@ -114,7 +128,7 @@ export default function MultiSelect({
   };
 
   const moveActive = (direction: 1 | -1) => {
-    if (filteredOptions.length === 0) return;
+    if (loading || filteredOptions.length === 0) return;
 
     let nextIndex = activeIndex;
 
@@ -143,10 +157,10 @@ export default function MultiSelect({
       return;
     }
 
-    if (event.key === "Enter" && activeIndex >= 0) {
+    if (event.key === "Enter") {
       event.preventDefault();
       const option = filteredOptions[activeIndex];
-      if (option) toggleOption(option);
+      if (!loading && option) toggleOption(option);
       return;
     }
 
@@ -154,6 +168,7 @@ export default function MultiSelect({
       event.preventDefault();
       setOpen(false);
       setSearch("");
+      onSearchChange?.("");
       setActiveIndex(-1);
     }
   };
@@ -169,11 +184,14 @@ export default function MultiSelect({
 
       <button
         type="button"
-        disabled={disabled || loading}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={() => {
+          if (open) { setSearch(""); onSearchChange?.(""); }
+          setOpen(!open);
+        }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && !open) {
             event.preventDefault();
@@ -187,7 +205,7 @@ export default function MultiSelect({
           error
             ? "border-red-300 dark:border-red-900/70"
             : "border-gray-200 dark:border-[#1e1e1e]/50",
-          (disabled || loading) && "cursor-not-allowed opacity-60",
+          disabled && "cursor-not-allowed opacity-60",
         )}
       >
         <span
@@ -198,9 +216,7 @@ export default function MultiSelect({
               : "text-gray-400 dark:text-gray-500",
           )}
         >
-          {loading
-            ? "در حال دریافت خدمات..."
-            : selectedOptions.length > 0
+          {selectedOptions.length > 0
               ? `${selectedOptions.length} خدمت انتخاب شده`
               : placeholder}
         </span>
@@ -239,7 +255,7 @@ export default function MultiSelect({
         </div>
       )}
 
-      {open && !disabled && !loading && (
+      {open && !disabled && (
         <div className="mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg dark:border-[#1e1e1e] dark:bg-[#111]">
           <div className="border-b border-gray-100 p-2 dark:border-[#1e1e1e]">
             <div className="relative">
@@ -251,7 +267,7 @@ export default function MultiSelect({
               <input
                 ref={searchRef}
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => { setSearch(event.target.value); onSearchChange?.(event.target.value); }}
                 onKeyDown={handleSearchKeyDown}
                 placeholder={searchPlaceholder}
                 role="combobox"
@@ -269,9 +285,11 @@ export default function MultiSelect({
             aria-multiselectable="true"
             className="max-h-56 overflow-y-auto p-1"
           >
-            {filteredOptions.length === 0 ? (
+            {loading ? (
+              <div className="px-3 py-4 text-center text-xs text-gray-500">در حال دریافت...</div>
+            ) : filteredOptions.length === 0 ? (
               <div className="px-3 py-4 text-center text-xs text-gray-500">
-                خدمتی با این عبارت پیدا نشد.
+                {emptyText}
               </div>
             ) : (
               filteredOptions.map((option, index) => {

@@ -348,14 +348,24 @@ class SmsController extends Controller
       $mobiles[] = $mobile;
       $logs[] = [$this->createSmsLog($mobile, $message, 'campaign', $customer->id, $campaign->id, auth()->id()), $mobile];
     }
+    $uniqueMobiles = array_values(array_unique($mobiles));
+    $batchError = null;
     try {
-      $ids = $provider->sendBulk($settings, $mobiles, $message);
-      foreach ($logs as $index => [$log, $mobile]) {
-        $log->update(['status' => 'sent', 'provider_message_id' => $ids[$index] ?? ($ids[0] ?? null), 'sent_at' => now()]);
-        $sent++;
+      $ids = $provider->sendBulk($settings, $uniqueMobiles, $message);
+      if (count($ids) !== count($uniqueMobiles)) {
+        throw new SmsHubException('تعداد پاسخ‌های سرویس با گیرندگان مطابقت ندارد؛ وضعیت ارسال نامشخص است.');
       }
+      $ids = array_combine($uniqueMobiles, $ids);
     } catch (Throwable $e) {
-      foreach ($logs as [$log, $mobile]) {
+      $batchError = $e;
+    }
+    foreach ($logs as [$log, $mobile]) {
+      try {
+        if ($batchError) throw $batchError;
+        $id = SmsHubService::validateMessageId($ids[$mobile] ?? null);
+        $log->update(['status' => 'sent', 'provider_message_id' => $id, 'sent_at' => now()]);
+        $sent++;
+      } catch (Throwable $e) {
         $this->failSmsLog($log, $e);
         $failed++;
         if (count($failures) < 10) $failures[] = ['mobile' => $mobile, 'message' => $e->getMessage(), 'provider_code' => $e instanceof SmsHubException ? $e->providerCode : null];

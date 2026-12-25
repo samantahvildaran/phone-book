@@ -15,13 +15,15 @@ import { toJalaali } from "jalaali-js";
 import {
   casesApi,
   contactsApi,
-  servicesApi,
+  CONTACTS_PAGE_SIZE,
   type CustomerCase,
   type CustomerCasesMeta,
   type CustomerCaseStatus,
 } from "../../lib/api-client";
 import Dropdown, { type DropdownOption } from "../../components/ui/Dropdown";
 import { useToast } from "../../components/ui/ToastProvider";
+
+import { useServiceSearch, serviceOption } from "../../hooks/useCatalogSearch";
 
 const CASES_PAGE_SIZE = 6;
 
@@ -46,7 +48,7 @@ function formatJalaliDate(value?: string | null) {
   }
 }
 
-function paymentMethodLabel(value?: "cash" | "check" | "card_reader" | null) {
+function paymentMethodLabel(value?: "cash" | "check" | "card_reader" | "bank_transfer" | "debt" | null) {
   switch (value) {
     case "cash":
       return "نقد";
@@ -54,6 +56,10 @@ function paymentMethodLabel(value?: "cash" | "check" | "card_reader" | null) {
       return "چک";
     case "card_reader":
       return "کارت‌خوان";
+    case "bank_transfer":
+      return "واریز";
+    case "debt":
+      return "بدهکاری";
     default:
       return "-";
   }
@@ -87,6 +93,8 @@ const paymentOptions: DropdownOption[] = [
   { label: "نقد", value: "cash" },
   { label: "چک", value: "check" },
   { label: "کارت‌خوان", value: "card_reader" },
+  { label: "واریز", value: "bank_transfer" },
+  { label: "بدهکاری", value: "debt" },
 ];
 
 export default function CasesListPage() {
@@ -109,12 +117,13 @@ export default function CasesListPage() {
   const [selectedCustomerOption, setSelectedCustomerOption] =
     useState<DropdownOption | null>(null);
   const [customersLoading, setCustomersLoading] = useState(false);
-  const [serviceOptions, setServiceOptions] = useState<DropdownOption[]>([
+  const serviceSearch = useServiceSearch(serviceId ? [serviceId] : []);
+  const serviceOptions: DropdownOption[] = [
     { label: "همه خدمات", value: "" },
-  ]);
+    ...serviceSearch.items.map((service) => serviceOption(service, [], "status")),
+  ];
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [filtersLoading, setFiltersLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -131,41 +140,6 @@ export default function CasesListPage() {
   }, [search, effectiveCustomerId, status, serviceId, paymentMethod]);
 
   useEffect(() => {
-    let cancelled = false;
-
-    const loadServices = async () => {
-      setFiltersLoading(true);
-
-      try {
-        const response = await servicesApi.list({ limit: 100 });
-
-        if (!cancelled) {
-          setServiceOptions([
-            { label: "همه خدمات", value: "" },
-            ...response.data.map((service) => ({
-              label: service.name,
-              value: String(service.id),
-              description: service.is_active ? "فعال" : "غیرفعال",
-            })),
-          ]);
-        }
-      } catch {
-        if (!cancelled) {
-          setServiceOptions([{ label: "همه خدمات", value: "" }]);
-        }
-      } finally {
-        if (!cancelled) setFiltersLoading(false);
-      }
-    };
-
-    void loadServices();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     setCustomerId(customerIdFromUrl);
   }, [customerIdFromUrl]);
 
@@ -177,7 +151,8 @@ export default function CasesListPage() {
       try {
         const response = await contactsApi.list({
           search: customerSearch.trim() || undefined,
-          limit: 30,
+          page: 1,
+          limit: CONTACTS_PAGE_SIZE,
         });
 
         if (!cancelled) {
@@ -285,7 +260,7 @@ export default function CasesListPage() {
           service_id: serviceId ? Number(serviceId) : undefined,
           status: status || undefined,
           payment_method: paymentMethod
-            ? (paymentMethod as "cash" | "check" | "card_reader")
+            ? (paymentMethod as "cash" | "check" | "card_reader" | "bank_transfer" | "debt")
             : undefined,
           page,
           limit: CASES_PAGE_SIZE,
@@ -476,8 +451,12 @@ export default function CasesListPage() {
                 setPage(1);
               }}
               searchable
-              disabled={filtersLoading}
-              placeholder={filtersLoading ? "در حال دریافت..." : "همه خدمات"}
+              selectedOption={serviceSearch.selected[0] ? serviceOption(serviceSearch.selected[0], [], "status") : undefined}
+              onSearchChange={serviceSearch.setSearch}
+              filterLocally={false}
+              loading={serviceSearch.loading}
+              emptyText={serviceSearch.error || "خدمتی پیدا نشد."}
+              placeholder="همه خدمات"
               containerClassName="xl:col-span-2"
             />
 
@@ -595,7 +574,7 @@ export default function CasesListPage() {
                       </td>
 
                       <td className="break-words px-3 py-2.5 align-top text-gray-600 dark:text-gray-300">
-                        {formatJalaliDate(item.mission_date || item.case_date)}
+                        {formatJalaliDate(item.mission_date)}
                       </td>
 
                       <td className="px-3 py-2.5 align-top">
@@ -663,7 +642,7 @@ export default function CasesListPage() {
                     <div>
                       <div className="text-xs text-gray-500">تاریخ مأموریت</div>
                       <div className="mt-1 text-sm text-gray-800 dark:text-gray-200">
-                        {formatJalaliDate(item.mission_date || item.case_date)}
+                        {formatJalaliDate(item.mission_date)}
                       </div>
                     </div>
 

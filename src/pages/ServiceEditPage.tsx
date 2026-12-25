@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowRight, Loader2, Save, Wrench } from "lucide-react";
-import { personnelApi, servicesApi, type Personnel, type ServicePayload } from "../lib/api-client";
+import { servicesApi, type ServicePayload } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import Textarea from "../components/ui/Textarea";
 import Checkbox from "../components/ui/Checkbox";
-import Dropdown, { type DropdownOption } from "../components/ui/Dropdown";
+import { usePersonnelSearch, personnelOption } from "../hooks/useCatalogSearch";
+import Dropdown from "../components/ui/Dropdown";
 import { useToast } from "../components/ui/ToastProvider";
 import {
   hasErrors,
@@ -41,21 +42,8 @@ export default function ServiceEditPage() {
   const [pageLoading, setPageLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [generalError, setGeneralError] = useState("");
-  const [personnel, setPersonnel] = useState<Personnel[]>([]);
-  const [personnelLoading, setPersonnelLoading] = useState(true);
-
-  useEffect(() => {
-    personnelApi.list({ limit: 100 })
-      .then((response) => setPersonnel(response.data || []))
-      .catch(() => setPersonnel([]))
-      .finally(() => setPersonnelLoading(false));
-  }, []);
-
-  const personnelOptions: DropdownOption[] = personnel.map((item) => ({
-    value: String(item.id),
-    label: item.full_name,
-    description: `${item.position} • ${item.phone}`,
-  }));
+  const personnelSearch = usePersonnelSearch(form.personnel_id);
+  const personnelOptions = personnelSearch.items.map(personnelOption);
 
   const updateField = <K extends keyof ServiceFormState>(
     key: K,
@@ -229,7 +217,11 @@ export default function ServiceEditPage() {
             placeholder="انتخاب پرسنل خدمت"
             searchable
             searchPlaceholder="جستجوی نام، سمت یا شماره..."
-            loading={personnelLoading}
+            selectedOption={personnelSearch.selected.map(personnelOption).find((option) => option.value === form.personnel_id)}
+            onSearchChange={personnelSearch.setSearch}
+            filterLocally={false}
+            loading={personnelSearch.loading}
+            emptyText={personnelSearch.error || "پرسنلی پیدا نشد."}
             helper="اختیاری"
             containerClassName="md:col-span-2"
           />

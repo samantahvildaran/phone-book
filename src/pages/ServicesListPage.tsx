@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Edit3,
@@ -26,59 +26,46 @@ export default function ServicesListPage() {
 
   const [search, setSearch] = useState("");
   const [serverSearch, setServerSearch] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [page, setPage] = useState(1);
-  const [limit] = useState(30);
+  const [limit] = useState(50);
 
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
   const [error, setError] = useState("");
 
-  const loadServices = async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await servicesApi.list({
-        search: serverSearch,
-        page,
-        limit,
-      });
-
-      setServices(response.data || []);
-      setMeta(response.meta || null);
-    } catch (err: any) {
-      const message = err?.message || "خطا در دریافت لیست خدمات";
-
-      setError(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setPage(1); setServerSearch(search.trim()); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    loadServices();
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    void servicesApi.list({ search: serverSearch, page, limit })
+      .then((response) => {
+        if (cancelled) return;
+        setServices(response.data || []);
+        setMeta(response.meta || null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const message = err?.message || "خطا در دریافت لیست خدمات";
+        setError(message);
+        toast.error(message);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverSearch, page]);
-
-  const filteredServices = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    if (!q) return services;
-
-    return services.filter((item) => {
-      return (
-        item.name?.toLowerCase().includes(q) ||
-        item.description?.toLowerCase().includes(q)
-      );
-    });
-  }, [services, search]);
+  }, [serverSearch, page, limit, reloadKey]);
 
   const handleServerSearch = () => {
     setPage(1);
     setServerSearch(search.trim());
+    setReloadKey((key) => key + 1);
   };
 
   const handleClearSearch = () => {
@@ -105,7 +92,8 @@ export default function ServicesListPage() {
     try {
       await servicesApi.remove(deleteTarget.id);
 
-      setServices((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      if (services.length === 1 && page > 1) setPage((prev) => prev - 1);
+      setReloadKey((key) => key + 1);
 
       toast.success("خدمت با موفقیت حذف شد.");
       setDeleteTarget(null);
@@ -160,7 +148,6 @@ export default function ServicesListPage() {
               placeholder="جستجو براساس نام یا توضیحات خدمت..."
               rightIcon={<Search size={18} />}
               containerClassName="flex-1"
-              disabled={loading}
             />
 
             <button
@@ -194,7 +181,7 @@ export default function ServicesListPage() {
             <div className="p-6 text-center text-sm text-red-600 dark:text-red-400">
               {error}
             </div>
-          ) : filteredServices.length === 0 ? (
+          ) : services.length === 0 ? (
             <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
               خدمتی یافت نشد.
             </div>
@@ -213,7 +200,7 @@ export default function ServicesListPage() {
                 </thead>
 
                 <tbody className="divide-y divide-gray-100 text-sm dark:divide-[#1e1e1e]/50">
-                  {filteredServices.map((service) => (
+                  {services.map((service) => (
                     <tr
                       key={service.id}
                       className="transition hover:bg-gray-50 dark:hover:bg-[#111]"
@@ -280,7 +267,7 @@ export default function ServicesListPage() {
             </div>
           )}
 
-          {meta && meta.lastPage > 1 && (
+          {meta && (
             <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3 text-xs dark:border-[#1e1e1e]/50">
               <div className="text-gray-500 dark:text-gray-400">
                 صفحه {meta.currentPage} از {meta.lastPage} - مجموع {meta.total}{" "}

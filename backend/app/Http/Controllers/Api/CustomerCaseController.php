@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateCustomerCaseRequest;
 use App\Http\Resources\CustomerCaseResource;
 use App\Models\CustomerCase;
 use App\Models\Service;
+use App\Models\SmsLog;
 use App\Services\CaseFinalizationSmsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,7 +76,7 @@ class CustomerCaseController extends Controller
       $query->where('status', $status);
     }
 
-    if (in_array($paymentMethod, ['cash', 'check', 'card_reader'], true)) {
+    if (in_array($paymentMethod, ['cash', 'check', 'card_reader', 'bank_transfer', 'debt'], true)) {
       $query->where('payment_method', $paymentMethod);
     }
 
@@ -166,16 +167,16 @@ class CustomerCaseController extends Controller
       return $customerCase;
     });
 
+    $customerCase->refresh();
     $this->loadCaseRelations($customerCase);
-    if ($customerCase->isFinal()) {
-      $this->sendFinalizationSms($finalizationSms, $customerCase);
-    }
+    $smsWarning = $customerCase->isFinal() ? $this->sendFinalizationSms($finalizationSms, $customerCase) : '';
 
     return response()->json([
       'success' => true,
       'message' => $customerCase->isFinal()
         ? 'پرونده با موفقیت به‌صورت نهایی ثبت شد.'
         : 'پرونده با موفقیت به‌صورت موقت ثبت شد.',
+      'sms_warning' => $smsWarning ?: null,
       'data' => new CustomerCaseResource($customerCase),
     ], 201);
   }
@@ -204,6 +205,11 @@ class CustomerCaseController extends Controller
 
     DB::transaction(function () use ($customerCase, $validated, $serviceIds) {
       $attributes = $this->attributesFromValidated($validated);
+      foreach (['case_date', 'mission_date', 'mission_end_date'] as $dateField) {
+        if (!array_key_exists($dateField, $validated)) {
+          unset($attributes[$dateField]);
+        }
+      }
 
       if (empty($attributes['case_number'])) {
         $attributes['case_number'] = $customerCase->case_number;
@@ -247,11 +253,12 @@ class CustomerCaseController extends Controller
 
     $customerCase = $customerCase->fresh();
     $this->loadCaseRelations($customerCase);
-    $this->sendFinalizationSms($finalizationSms, $customerCase);
+    $smsWarning = $this->sendFinalizationSms($finalizationSms, $customerCase);
 
     return response()->json([
       'success' => true,
       'message' => 'پرونده نهایی شد و از این پس قابل ویرایش یا حذف نیست.',
+      'sms_warning' => $smsWarning ?: null,
       'data' => new CustomerCaseResource($customerCase),
     ]);
   }
@@ -284,14 +291,20 @@ class CustomerCaseController extends Controller
   private function sendFinalizationSms(
     CaseFinalizationSmsService $service,
     CustomerCase $customerCase,
-  ): void {
+  ): string {
     try {
       $service->send($customerCase);
+      $log = SmsLog::query()->where('event_key', 'case_finalized:' . $customerCase->id)->first();
+      if ($log?->status === 'sent') {
+        return '';
+      }
+      return 'ارسال پیامک تأیید نشد. وضعیت و علت را در گزارش پیامک بررسی کنید.';
     } catch (Throwable $exception) {
       Log::error('Unexpected final-case SMS failure', [
         'case_id' => $customerCase->id,
         'reason' => $exception->getMessage(),
       ]);
+      return 'ارسال پیامک تأیید نشد؛ گزارش خطا را بررسی کنید.';
     }
   }
 

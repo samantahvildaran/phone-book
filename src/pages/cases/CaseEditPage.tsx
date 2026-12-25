@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Loader2, Lock, Save } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import CaseForm, {
@@ -10,9 +10,7 @@ import { useToast } from "../../components/ui/ToastProvider";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import {
   casesApi,
-  servicesApi,
   type CustomerLookup,
-  type Service,
 } from "../../lib/api-client";
 import {
   hasErrors,
@@ -33,7 +31,6 @@ export default function CaseEditPage() {
 
   const [form, setForm] = useState<CaseFormState>({ ...emptyCaseForm });
   const [customer, setCustomer] = useState<CustomerLookup | null>(null);
-  const [services, setServices] = useState<Service[]>([]);
   const [errors, setErrors] = useState<ValidationErrors<CaseFormState>>({});
   const [pageLoading, setPageLoading] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -54,10 +51,7 @@ export default function CaseEditPage() {
       setGeneralError("");
 
       try {
-        const [caseResponse, servicesResponse] = await Promise.all([
-          casesApi.show(caseId),
-          servicesApi.list({ limit: 100 }),
-        ]);
+        const caseResponse = await casesApi.show(caseId);
 
         const item = caseResponse.data;
 
@@ -112,7 +106,6 @@ export default function CaseEditPage() {
           receiver_after_mission: stringValue(item.receiver_after_mission),
         });
 
-        setServices(servicesResponse.data);
       } catch (error: unknown) {
         const message =
           error instanceof Error
@@ -159,20 +152,6 @@ export default function CaseEditPage() {
     }));
   };
 
-  const serviceOptions = useMemo(
-    () =>
-      services.map((service) => ({
-        label: service.name,
-        value: String(service.id),
-        description: service.personnel
-          ? `پرسنل: ${service.personnel.full_name} • ${service.personnel.phone}`
-          : "بدون پرسنل",
-        disabled:
-          !service.is_active && !form.service_ids.includes(String(service.id)),
-      })),
-    [services, form.service_ids],
-  );
-
   const validateForm = () => {
     return validateFields(form, {
       customer_id: [required("انتخاب مشتری الزامی است.")],
@@ -201,8 +180,9 @@ export default function CaseEditPage() {
       await casesApi.update(caseId, buildCasePayload(form));
 
       if (finalizeAfterSave) {
-        await casesApi.finalize(caseId);
-        toast.success("تغییرات ذخیره و پرونده نهایی شد.");
+        const response = await casesApi.finalize(caseId);
+        toast.success(response.message || "تغییرات ذخیره و پرونده نهایی شد.");
+        if (response.sms_warning) toast.warning(response.sms_warning);
       } else {
         toast.success("پرونده موقت با موفقیت ذخیره شد.");
       }
@@ -283,7 +263,6 @@ export default function CaseEditPage() {
           form={form}
           errors={errors}
           customer={customer}
-          serviceOptions={serviceOptions}
           disabled={loading}
           onChange={updateField}
           onCustomerChange={handleCustomerChange}

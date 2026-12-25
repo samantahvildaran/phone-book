@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Loader2, Search } from "lucide-react";
-import { contactsApi, type CustomerLookup } from "../../lib/api-client";
+import { contactsApi, CONTACTS_PAGE_SIZE, type CustomerLookup } from "../../lib/api-client";
 import { cn } from "../../lib/utils";
 import FieldError from "../ui/FieldError";
 
@@ -51,14 +51,20 @@ export default function CustomerSearchSelect({
     if (!open) return;
 
     let cancelled = false;
+    const controller = new AbortController();
+    setItems([]);
+    setLoading(true);
+    setLoadError("");
+    setActiveIndex(-1);
     const timer = window.setTimeout(async () => {
-      setLoading(true);
-      setLoadError("");
 
       try {
         const response = await contactsApi.list({
           search: search.trim() || undefined,
-          limit: 30,
+          page: 1,
+          limit: CONTACTS_PAGE_SIZE,
+          scope: "lookup",
+          signal: controller.signal,
         });
 
         if (!cancelled) {
@@ -81,6 +87,7 @@ export default function CustomerSearchSelect({
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [open, search]);
@@ -105,7 +112,8 @@ export default function CustomerSearchSelect({
       return;
     }
 
-    if (items.length === 0) return;
+    if (event.key === "Enter") event.preventDefault();
+    if (loading || items.length === 0) return;
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -191,9 +199,15 @@ export default function CustomerSearchSelect({
               <input
                 ref={searchRef}
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setItems([]);
+                  setLoading(true);
+                  setActiveIndex(-1);
+                  setLoadError("");
+                  setSearch(event.target.value);
+                }}
                 onKeyDown={handleKeyDown}
-                placeholder="جستجو با نام، موبایل، تلفن یا شرکت..."
+                placeholder="جستجو با نام، نام خانوادگی، موبایل یا تلفن..."
                 role="combobox"
                 aria-expanded="true"
                 aria-controls={listId}

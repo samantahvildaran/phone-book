@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CalendarDays,
@@ -118,9 +118,10 @@ export default function PeriodServicesPage({
 
   const [search, setSearch] = useState("");
   const [serverSearch, setServerSearch] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [page, setPage] = useState(1);
-  const [limit] = useState(30);
+  const [limit] = useState(50);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -128,59 +129,36 @@ export default function PeriodServicesPage({
   const title = getPeriodTitle(period);
   const description = getPeriodDescription(period);
 
-  const loadItems = async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await serviceRequestsApi.list({
-        period,
-        search: serverSearch,
-        page,
-        limit,
-      });
-
-      setItems(response.data || []);
-      setMeta(response.meta || null);
-    } catch (err: any) {
-      const message = err?.message || "خطا در دریافت لیست خدمات";
-
-      setError(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => { setPage(1); setServerSearch(search.trim()); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    loadItems();
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    void serviceRequestsApi.list({ period, search: serverSearch, page, limit })
+      .then((response) => {
+        if (cancelled) return;
+        setItems(response.data || []);
+        setMeta(response.meta || null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const message = err?.message || "خطا در دریافت لیست خدمات";
+        setError(message);
+        toast.error(message);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, serverSearch, page]);
-
-  const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-
-    if (!q) return items;
-
-    return items.filter((item) => {
-      const customerName = getCustomerName(item).toLowerCase();
-      const serviceName = getServiceName(item).toLowerCase();
-
-      const customer: any = item.customer;
-
-      return (
-        serviceName.includes(q) ||
-        customerName.includes(q) ||
-        item.status?.toLowerCase().includes(q) ||
-        item.description?.toLowerCase().includes(q) ||
-        customer?.mobile?.toLowerCase().includes(q)
-      );
-    });
-  }, [items, search]);
+  }, [period, serverSearch, page, limit, reloadKey]);
 
   const handleServerSearch = () => {
     setPage(1);
     setServerSearch(search.trim());
+    setReloadKey((key) => key + 1);
   };
 
   const handleClearSearch = () => {
@@ -190,7 +168,7 @@ export default function PeriodServicesPage({
   };
 
   const handleRefresh = () => {
-    loadItems();
+    setReloadKey((key) => key + 1);
   };
 
   return (
@@ -276,7 +254,6 @@ export default function PeriodServicesPage({
             placeholder="جستجو براساس نام مشتری، موبایل، خدمت یا وضعیت..."
             rightIcon={<Search size={18} />}
             containerClassName="flex-1"
-            disabled={loading}
           />
 
           <button
@@ -310,7 +287,7 @@ export default function PeriodServicesPage({
           <div className="p-6 text-center text-sm text-red-600 dark:text-red-400">
             {error}
           </div>
-        ) : filteredItems.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
             موردی یافت نشد.
           </div>
@@ -330,7 +307,7 @@ export default function PeriodServicesPage({
               </thead>
 
               <tbody className="divide-y divide-gray-100 text-sm dark:divide-[#1e1e1e]/50">
-                {filteredItems.map((item) => {
+                {items.map((item) => {
                   const customer: any = item.customer;
 
                   return (

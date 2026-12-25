@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateServiceRequestItemRequest;
 use App\Http\Resources\ServiceRequestCollection;
 use App\Http\Resources\ServiceRequestResource;
 use App\Models\ServiceRequest;
+use App\Support\CatalogSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,9 +18,9 @@ class ServiceRequestController extends Controller
   {
     $search = trim((string) $request->input('search', ''));
     $period = trim((string) $request->input('period', ''));
-    $limit = (int) $request->input('limit', 30);
+    $limit = (int) $request->input('limit', $request->input('per_page', 50));
 
-    $limit = $limit > 0 ? min($limit, 100) : 30;
+    $limit = $limit > 0 ? min($limit, 100) : 50;
 
     $query = ServiceRequest::query()
       ->with(['customer', 'service', 'creator'])
@@ -45,22 +46,28 @@ class ServiceRequestController extends Controller
     }
 
     if ($search !== '') {
-      $query->where(function ($q) use ($search) {
-        $q->where('caller_number', 'like', "%{$search}%")
-          ->orWhere('status', 'like', "%{$search}%")
-          ->orWhere('description', 'like', "%{$search}%")
-          ->orWhereHas('customer', function ($customerQuery) use ($search) {
-            $customerQuery
-              ->where('first_name', 'like', "%{$search}%")
-              ->orWhere('last_name', 'like', "%{$search}%")
-              ->orWhere('mobile', 'like', "%{$search}%")
-              ->orWhere('phone', 'like', "%{$search}%")
-              ->orWhere('company', 'like', "%{$search}%");
+      $search = CatalogSearch::normalize($search);
+      $pattern = CatalogSearch::pattern($search);
+      $query->where(function ($q) use ($search, $pattern) {
+        $q->whereRaw(CatalogSearch::column('caller_number') . " LIKE ? ESCAPE '!'", [$pattern])
+          ->orWhereRaw(CatalogSearch::column('status') . " LIKE ? ESCAPE '!'", [$pattern])
+          ->orWhereRaw(CatalogSearch::column('description') . " LIKE ? ESCAPE '!'", [$pattern])
+          ->orWhereHas('customer', function ($customerQuery) use ($search, $pattern) {
+            $customerQuery->where(function ($names) use ($search) {
+              foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $term) {
+                $names->where(function ($part) use ($term) {
+                  $part->whereRaw(CatalogSearch::column('first_name') . " LIKE ? ESCAPE '!'", [CatalogSearch::pattern($term)])
+                    ->orWhereRaw(CatalogSearch::column('last_name') . " LIKE ? ESCAPE '!'", [CatalogSearch::pattern($term)]);
+                });
+              }
+            });
+            foreach (['mobile', 'phone', 'company'] as $column) {
+              $customerQuery->orWhereRaw(CatalogSearch::column($column) . " LIKE ? ESCAPE '!'", [$pattern]);
+            }
           })
-          ->orWhereHas('service', function ($serviceQuery) use ($search) {
-            $serviceQuery
-              ->where('name', 'like', "%{$search}%")
-              ->orWhere('description', 'like', "%{$search}%");
+          ->orWhereHas('service', function ($serviceQuery) use ($pattern) {
+            $serviceQuery->whereRaw(CatalogSearch::column('name') . " LIKE ? ESCAPE '!'", [$pattern])
+              ->orWhereRaw(CatalogSearch::column('description') . " LIKE ? ESCAPE '!'", [$pattern]);
           });
       });
     }

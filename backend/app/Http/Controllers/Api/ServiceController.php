@@ -15,18 +15,32 @@ class ServiceController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
-        $limit = (int) $request->query('limit', 30);
+        $limit = (int) $request->query('limit', $request->query('per_page', 50));
 
-        $limit = $limit > 0 ? min($limit, 100) : 30;
+        $limit = $limit > 0 ? min($limit, 100) : 50;
 
         $query = Service::query()
             ->with(['creator:id,name,username', 'personnel:id,full_name,phone,position'])
             ->latest('id');
 
+        if ($request->has('ids')) {
+            $ids = array_slice(array_values(array_filter(explode(',', (string) $request->query('ids')), static fn ($id) => ctype_digit($id) && (int) $id > 0)), 0, 100);
+            $query->whereIn('id', $ids);
+        }
+
+        if ($request->boolean('active_only')) {
+            $query->where('is_active', true);
+        }
+
         if ($search !== '') {
+            $search = \App\Support\CatalogSearch::normalize($search);
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                $q->whereRaw(\App\Support\CatalogSearch::column('name') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)]);
+                $q->orWhereRaw(\App\Support\CatalogSearch::column('description') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)]);
+                $q->orWhereHas('personnel', function ($personnel) use ($search) {
+                    $personnel->whereRaw(\App\Support\CatalogSearch::column('full_name') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)])
+                        ->orWhereRaw(\App\Support\CatalogSearch::column('phone') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)]);
+                });
             });
         }
 

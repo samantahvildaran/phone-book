@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\SmsSetting;
+use App\Models\CustomerPhone;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -75,9 +76,6 @@ class SmsHubService
 
     public function send(SmsSetting $settings, string $kind, string $mobile, string $message, array $variables = []): string
     {
-        // Automatic welcome and after-call messages use the configured pattern
-        // whenever a pattern code exists. Manual and campaign sends keep their
-        // existing mode and endpoints.
         if (($settings->sms_mode ?? 'direct') === 'pattern'
             && filled($settings->{$kind . '_pattern_code'} ?? null)
             && in_array($kind, ['welcome', 'after_call', 'manual'], true)) {
@@ -97,12 +95,13 @@ class SmsHubService
     {
         $response = $this->request($settings, 'GET', '/api/user/userinfo');
         $payload = $response->json();
+        $this->assertSucceeded($payload, $response);
         if (!is_array($payload)) throw new SmsHubException('پاسخ معتبری از اطلاعات حساب 1b1 دریافت نشد.', httpStatus: $response->status());
         $data = $payload['data'] ?? $payload['Data'] ?? $payload;
         foreach (['credit', 'balance', 'userBalance', 'Balance', 'Credit', 'creditAmount'] as $key) {
             if (is_array($data) && isset($data[$key]) && is_scalar($data[$key])) return (string) $data[$key];
         }
-        return 'متصل';
+        throw new SmsHubException('موجودی حساب در پاسخ سرویس مشخص نیست.');
     }
 
     /** @return array<int, mixed> */
@@ -125,14 +124,7 @@ class SmsHubService
 
     public static function normalizeMobile(string $mobile): string
     {
-        $mobile = strtr(trim($mobile), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9']);
-        $mobile = preg_replace('/\D+/', '', $mobile) ?? '';
-        if (preg_match('/^00989\d{9}$/', $mobile)) return '0' . substr($mobile, 4);
-        if (preg_match('/^989\d{9}$/', $mobile)) return '0' . substr($mobile, 2);
-        // Legacy Asterisk records may contain the outbound prefix 9 before 09xxxxxxxxx.
-        if (preg_match('/^9\d{11}$/', $mobile)) return substr($mobile, 1);
-        if (preg_match('/^9\d{9}$/', $mobile)) return '0' . $mobile;
-        return $mobile;
+        return CustomerPhone::local($mobile);
     }
 
     public static function withRequiredFooter(string $message): string
@@ -169,11 +161,12 @@ class SmsHubService
         } catch (ConnectionException) {
             throw new SmsHubException('اتصال به سامانه 1b1 برقرار نشد یا مهلت درخواست تمام شد.', clientStatus: 503);
         } catch (Throwable $e) {
-            throw new SmsHubException('خطای ارتباط با سامانه 1b1: ' . $e->getMessage(), clientStatus: 503);
+            throw new SmsHubException('خطای ارتباط با سامانه 1b1.', clientStatus: 503);
         }
         if ($response->failed()) {
+            $this->assertSucceeded($response->json(), $response);
             $body = trim((string) $response->body());
-            throw new SmsHubException('سامانه 1b1 درخواست را نپذیرفت (HTTP ' . $response->status() . ').' . ($body !== '' ? ' ' . mb_substr($body, 0, 300) : ''), httpStatus: $response->status());
+            throw new SmsHubException('سامانه 1b1 درخواست را نپذیرفت (HTTP ' . $response->status() . ').', httpStatus: $response->status());
         }
         return $response;
     }
@@ -208,7 +201,7 @@ class SmsHubService
         } catch (ConnectionException) {
             throw new SmsHubException('اتصال به سامانه 1b1 برقرار نشد یا مهلت درخواست تمام شد.', clientStatus: 503);
         } catch (Throwable $e) {
-            throw new SmsHubException('خطای ارتباط با سامانه 1b1: ' . $e->getMessage(), clientStatus: 503);
+            throw new SmsHubException('خطای ارتباط با سامانه 1b1.', clientStatus: 503);
         }
 
         if ($tokenResponse->failed()) {
@@ -233,63 +226,130 @@ class SmsHubService
         } catch (ConnectionException) {
             throw new SmsHubException('اتصال به سامانه 1b1 برقرار نشد یا مهلت درخواست تمام شد.', clientStatus: 503);
         } catch (Throwable $e) {
-            throw new SmsHubException('خطای ارتباط با سامانه 1b1: ' . $e->getMessage(), clientStatus: 503);
+            throw new SmsHubException('خطای ارتباط با سامانه 1b1.', clientStatus: 503);
         }
 
         if ($response->failed()) {
+            $this->assertSucceeded($response->json(), $response);
             $body = trim((string) $response->body());
-            throw new SmsHubException('سامانه 1b1 درخواست پترن را نپذیرفت (HTTP ' . $response->status() . ').' . ($body !== '' ? ' ' . mb_substr($body, 0, 300) : ''), httpStatus: $response->status());
+            throw new SmsHubException('سامانه 1b1 درخواست پترن را نپذیرفت (HTTP ' . $response->status() . ').', httpStatus: $response->status());
         }
 
         return $response;
     }
 
+    public static function sendError(string $code): string
+    {
+        return match ($code) {
+            '0' => 'خطا در ارسال پیامک',
+            '-1' => 'اعتبار پنل پیامک کافی نیست',
+            '-2' => 'خطای سرور پیامک',
+            '-3' => 'حساب کاربری غیرفعال است',
+            '-4' => 'حساب کاربری منقضی شده است',
+            '-5' => 'نام کاربری یا رمز عبور اشتباه است',
+            '-6' => 'خطا در احراز هویت',
+            '-7' => 'سرور مشغول است',
+            '-8' => 'شماره گیرنده در لیست سیاه است',
+            '-9' => 'محدودیت ارسال روزانه',
+            '-10' => 'محدودیت سرعت ارسال',
+            '-11' => 'شماره فرستنده نامعتبر است',
+            '-12' => 'شماره گیرنده نامعتبر است؛ شماره موبایل مشتری را بررسی کنید',
+            '-13' => 'اپراتور گیرنده نامعتبر است',
+            '-14' => 'شبکه در دسترس نیست',
+            '-15' => 'شماره فرستنده غیرفعال است',
+            '-16' => 'فرمت شماره فرستنده اشتباه است',
+            '-17' => 'تعرفه ارسال تعریف نشده است',
+            '-18' => 'IP فرستنده نامعتبر است',
+            '-19' => 'الگوی ارسال نامعتبر است',
+            '-20' => 'شماره فرستنده منقضی شده است',
+            '-21' => 'متن پیام حاوی لینک است',
+            '-22' => 'پورت نامعتبر است',
+            '-23' => 'متن پیام بیش از حد طولانی است',
+            '-24' => 'متن پیام حاوی کلمات فیلترشده است',
+            '-25' => 'نوع Reference نامعتبر است',
+            '-26' => 'داده UDH نامعتبر است',
+            '-27' => 'محدودیت ارسال ماهانه',
+            '-28' => 'کدینگ داده مجاز نیست',
+            default => 'کد خطای ناشناخته ارسال: ' . $code,
+        };
+    }
+
+    private static function resultError(string $code): string
+    {
+        return match ($code) {
+            '101' => 'خطا در دیتابیس',
+            '102' => 'خطا در مخزن داده',
+            '103' => 'خطا در مدل داده',
+            '104' => 'خطا در اتصال API',
+            '105' => 'سرویس در دسترس نیست',
+            '106' => 'ایمیل تأیید نشده است',
+            '107' => 'کاربر یافت نشد',
+            '108' => 'آیتم تکراری است',
+            '109' => 'آیتم یافت نشد',
+            '110' => 'امکان ایجاد خروجی API نیست',
+            '111' => 'خطا در نگاشت داده',
+            '112' => 'خطای عمومی سرویس',
+            '113' => 'خطای وب‌سرویس',
+            '114' => 'خطا در دریافت توکن',
+            '115' => 'خطا در دریافت تنظیمات',
+            '116' => 'هدر درخواست نامعتبر است',
+            '117' => 'بدنه درخواست نامعتبر است',
+            '118' => 'محدودیت نرخ ارسال',
+            '119' => 'تعرفه کاربر تعریف نشده است',
+            '120' => 'محدودیت ارسال روزانه',
+            '121' => 'محدودیت ارسال ماهانه',
+            '122' => 'ارسال فقط به لیست سفید مجاز است',
+            '123' => 'نام قالب لیست سفید الزامی است',
+            '124' => 'متن لیست سفید الزامی است',
+            '125' => 'قالب لیست سفید یافت نشد',
+            default => 'درخواست توسط سامانه پیامک رد شد (کد ' . $code . ').',
+        };
+    }
+
+    public static function validateMessageId(mixed $id): string
+    {
+        if (is_int($id) || is_string($id)) {
+            $id = trim((string) $id);
+            if (preg_match('/^(?:-\d+|0+)$/D', $id)) {
+                throw new SmsHubException(self::sendError($id), providerCode: $id);
+            }
+            // Long IDs and documented hexadecimal UIDs (also UUIDs).
+            if (preg_match('/^(?:[1-9]\d*|[a-fA-F0-9]{24}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})$/D', $id)) return $id;
+        }
+        throw new SmsHubException('شناسه معتبر ارسال دریافت نشد؛ وضعیت ارسال نامشخص است. پیش از ارسال مجدد گزارش سرویس را بررسی کنید.');
+    }
+
     private function readMessageId(Response $response): string
     {
-        $payload = $response->json();
-        $this->assertSucceeded($payload, $response);
-        $id = is_array($payload) ? $this->findScalar($payload, ['id', 'messageId', 'messageID', 'message_id', 'MessageId', 'data', 'Data']) : null;
-        if ($id === null && trim($response->body()) !== '') $id = trim($response->body(), " \t\n\r\0\x0B\"");
-        if ($id === null || $id === '') throw new SmsHubException('شناسهٔ ارسال از سامانه 1b1 دریافت نشد.', httpStatus: $response->status());
-        return (string) $id;
+        $ids = $this->readMessageIds($response);
+        if (count($ids) !== 1) throw new SmsHubException('تعداد شناسه‌های پاسخ با درخواست ارسال مطابقت ندارد.');
+        return self::validateMessageId($ids[0]);
     }
 
     private function readMessageIds(Response $response): array
     {
         $payload = $response->json();
         $this->assertSucceeded($payload, $response);
-        $data = is_array($payload) ? ($payload['data'] ?? $payload['Data'] ?? []) : [];
-        $ids = [];
-        foreach (is_array($data) ? $data : [$data] as $item) {
-            if (is_scalar($item)) $ids[] = (string) $item;
-            elseif (is_array($item)) foreach (['value', 'Value', 'id', 'Id', 'key', 'Key'] as $key) if (isset($item[$key])) { $ids[] = (string) $item[$key]; break; }
-        }
-        if (!$ids) throw new SmsHubException('شناسهٔ ارسال از سامانه 1b1 دریافت نشد.', httpStatus: $response->status());
-        return $ids;
+        $data = is_array($payload) && !array_is_list($payload)
+            ? ($payload['data'] ?? $payload['Data'] ?? $payload['messageId'] ?? $payload['id'] ?? null)
+            : $payload;
+        if ($data === null && preg_match('/^-?\d+$/D', trim($response->body()))) $data = trim($response->body());
+        $items = is_array($data) && array_is_list($data) ? $data : [$data];
+        // In API versions 2/3, key is the ID; value is operator/page count.
+        return array_map(static fn ($item) => is_array($item)
+            ? ($item['key'] ?? $item['Key'] ?? $item['id'] ?? $item['Id'] ?? null)
+            : $item, $items);
     }
 
     private function assertSucceeded(mixed $payload, Response $response): void
     {
         if (!is_array($payload)) return;
-        $succeeded = $payload['succeeded'] ?? $payload['Succeeded'] ?? true;
-        if ($succeeded === false || (isset($payload['resultCode']) && (int) $payload['resultCode'] !== 100)) {
-            $message = (string) ($payload['message'] ?? $payload['Message'] ?? 'درخواست توسط سامانه 1b1 رد شد.');
-            $code = isset($payload['resultCode']) ? (string) $payload['resultCode'] : null;
-            throw new SmsHubException($message . ($code ? ' (کد ' . $code . ')' : ''), providerCode: $code, httpStatus: $response->status());
+        $code = $payload['resultCode'] ?? $payload['ResultCode'] ?? null;
+        $success = $payload['succeeded'] ?? $payload['Succeeded'] ?? true;
+        if ($success !== true || ($code !== null && (string) $code !== '100')) {
+            $code = is_scalar($code) ? (string) $code : null;
+            $message = $code === null || $code === '100' ? 'درخواست توسط سامانه پیامک رد شد.' : self::resultError($code);
+            throw new SmsHubException($message, providerCode: $code, httpStatus: $response->status());
         }
-    }
-
-    private function findScalar(array $value, array $keys): mixed
-    {
-        foreach ($keys as $key) {
-            if (array_key_exists($key, $value) && is_scalar($value[$key])) return $value[$key];
-            if (array_key_exists($key, $value) && is_array($value[$key])) {
-                $first = $value[$key][0] ?? null;
-                if (is_scalar($first)) return $first;
-                if (is_array($first)) return $this->findScalar($first, ['value', 'Value', 'id', 'Id', 'key', 'Key']);
-            }
-        }
-        foreach ($value as $child) if (is_array($child)) { $found = $this->findScalar($child, $keys); if ($found !== null) return $found; }
-        return null;
     }
 }

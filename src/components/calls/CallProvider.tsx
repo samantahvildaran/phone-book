@@ -11,12 +11,12 @@ import {
 import { Loader2, PhoneCall, PhoneIncoming, RefreshCw, X } from "lucide-react";
 import {
   contactsApi,
-  servicesApi,
   voipApi,
   type Contact,
   type IncomingCallData,
 } from "../../lib/api-client";
-import MultiSelect, { type MultiSelectOption } from "../ui/MultiSelect";
+import MultiSelect from "../ui/MultiSelect";
+import { useServiceSearch, serviceOption } from "../../hooks/useCatalogSearch";
 import Textarea from "../ui/Textarea";
 import TextInput from "../ui/TextInput";
 import RadioGroup, { customerGenderOptions } from "../ui/RadioGroup";
@@ -79,11 +79,13 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   const [gender, setGender] = useState<"male" | "female" | "">("male");
   const [description, setDescription] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [serviceOptions, setServiceOptions] = useState<MultiSelectOption[]>([]);
-  const [servicesLoading, setServicesLoading] = useState(false);
-  const [servicesError, setServicesError] = useState("");
+  const serviceSearch = useServiceSearch(selectedServiceIds, Boolean(incoming), true);
+  const { loading: servicesLoading, error: servicesError, setSearch: setServiceSearch, reload: loadServices } = serviceSearch;
+  const serviceOptions = serviceSearch.items.map((service) => serviceOption(service, selectedServiceIds, "description"));
+  const retainedServiceOptions = serviceSearch.selected.map((service) => serviceOption(service, selectedServiceIds, "description"));
   const [loading, setLoading] = useState(false);
   const lastCallRef = useRef("");
+  const seenCallsRef = useRef(new Set<string>());
 
   const startCall = useCallback((number: string, label = "") => {
     const normalized = number.replace(/[^\d+*#]/g, "");
@@ -97,33 +99,8 @@ export default function CallProvider({ children }: { children: ReactNode }) {
     setGender("male");
     setDescription("");
     setSelectedServiceIds([]);
-    setServicesError("");
-  }, []);
-
-  const loadServices = useCallback(async () => {
-    setServicesLoading(true);
-    setServicesError("");
-
-    try {
-      const response = await servicesApi.list({ limit: 100 });
-      setServiceOptions(
-        response.data
-          .filter((service) => service.is_active)
-          .map((service) => ({
-            label: service.name,
-            value: String(service.id),
-            description: service.description || undefined,
-          })),
-      );
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "دریافت لیست خدمات انجام نشد.";
-      setServicesError(message);
-      setServiceOptions([]);
-    } finally {
-      setServicesLoading(false);
-    }
-  }, []);
+    setServiceSearch("");
+  }, [setServiceSearch]);
 
   const dismissIncoming = useCallback(() => {
     setIncoming(null);
@@ -137,31 +114,36 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let stopped = false;
+    let timer: number | undefined;
 
     const poll = async () => {
       try {
-        const response = await voipApi.incoming();
+        const response = await voipApi.incoming(lastCallRef.current);
         const call = response.data;
         if (!stopped && call) {
           const key = call.unique_id || call.number;
-          if (call.is_new || key !== lastCallRef.current) {
-            lastCallRef.current = key;
+          lastCallRef.current = key;
+          if (!seenCallsRef.current.has(key)) {
+            seenCallsRef.current.add(key);
+            if (seenCallsRef.current.size > 200) {
+              const oldest = seenCallsRef.current.values().next().value;
+              if (oldest !== undefined) seenCallsRef.current.delete(oldest);
+            }
             setIncoming(call);
             resetIncomingForm();
-
-            void loadServices();
+            loadServices();
           }
         }
       } catch {
-        // A transient PBX outage must not interrupt the application.
+      } finally {
+        if (!stopped) timer = window.setTimeout(poll, 1000);
       }
     };
 
     void poll();
-    const timer = window.setInterval(poll, 1000);
     return () => {
       stopped = true;
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [loadServices, resetIncomingForm]);
 
@@ -302,6 +284,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                   label="خدمات تماس"
                   value={selectedServiceIds}
                   options={serviceOptions}
+                  selectedOptions={retainedServiceOptions}
+                  onSearchChange={setServiceSearch}
+                  filterLocally={false}
+                  emptyText={servicesError || "خدمتی با این عبارت پیدا نشد."}
                   onChange={setSelectedServiceIds}
                   placeholder="انتخاب یک یا چند خدمت"
                   searchPlaceholder="نام خدمت را جستجو کنید..."
@@ -400,6 +386,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
                   label="خدمات"
                   value={selectedServiceIds}
                   options={serviceOptions}
+                  selectedOptions={retainedServiceOptions}
+                  onSearchChange={setServiceSearch}
+                  filterLocally={false}
+                  emptyText={servicesError || "خدمتی با این عبارت پیدا نشد."}
                   onChange={setSelectedServiceIds}
                   placeholder="انتخاب یک یا چند خدمت (اختیاری)"
                   searchPlaceholder="نام خدمت را جستجو کنید..."

@@ -15,17 +15,22 @@ class PersonnelController extends Controller
     public function index(Request $request): JsonResponse
     {
         $search = trim((string) $request->query('search', ''));
-        $limit = (int) $request->query('limit', 30);
-        $limit = $limit > 0 ? min($limit, 100) : 30;
+        $limit = (int) $request->query('limit', $request->query('per_page', 50));
+        $limit = $limit > 0 ? min($limit, 100) : 50;
 
         $query = Personnel::query()->latest('id');
 
+        if ($request->has('ids')) {
+            $ids = array_slice(array_values(array_filter(explode(',', (string) $request->query('ids')), static fn ($id) => ctype_digit($id) && (int) $id > 0)), 0, 100);
+            $query->whereIn('id', $ids);
+        }
+
         if ($search !== '') {
-            $query->where(function ($builder) use ($search) {
-                $builder
-                    ->where('full_name', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
-                    ->orWhere('position', 'like', "%{$search}%");
+            $search = \App\Support\CatalogSearch::normalize($search);
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw(\App\Support\CatalogSearch::column('full_name') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)]);
+                $q->orWhereRaw(\App\Support\CatalogSearch::column('phone') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)]);
+                $q->orWhereRaw(\App\Support\CatalogSearch::column('position') . " LIKE ? ESCAPE '!'", [\App\Support\CatalogSearch::pattern($search)]);
             });
         }
 

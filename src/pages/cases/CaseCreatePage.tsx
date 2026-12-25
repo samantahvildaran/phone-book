@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowRight, Loader2, Lock, Save } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import CaseForm, {
@@ -11,10 +11,8 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import {
   casesApi,
   contactsApi,
-  servicesApi,
   type CustomerCaseStatus,
   type CustomerLookup,
-  type Service,
 } from "../../lib/api-client";
 import {
   hasErrors,
@@ -30,7 +28,6 @@ export default function CaseCreatePage() {
 
   const [form, setForm] = useState<CaseFormState>({ ...emptyCaseForm });
   const [customer, setCustomer] = useState<CustomerLookup | null>(null);
-  const [services, setServices] = useState<Service[]>([]);
   const [errors, setErrors] = useState<ValidationErrors<CaseFormState>>({});
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
@@ -43,7 +40,6 @@ export default function CaseCreatePage() {
       setGeneralError("");
 
       try {
-        const servicesResponse = await servicesApi.list({ limit: 100 });
         const initialCustomerId = Number(searchParams.get("customer_id"));
 
         let initialServiceIds: string[] = [];
@@ -64,7 +60,6 @@ export default function CaseCreatePage() {
           }));
         }
 
-        setServices(servicesResponse.data);
       } catch (error: unknown) {
         const message =
           error instanceof Error
@@ -112,20 +107,6 @@ export default function CaseCreatePage() {
     setGeneralError("");
   };
 
-  const serviceOptions = useMemo(
-    () =>
-      services.map((service) => ({
-        label: service.name,
-        value: String(service.id),
-        description: service.personnel
-          ? `پرسنل: ${service.personnel.full_name} • ${service.personnel.phone}`
-          : "بدون پرسنل",
-        disabled:
-          !service.is_active && !form.service_ids.includes(String(service.id)),
-      })),
-    [services, form.service_ids],
-  );
-
   const validateForm = () => {
     return validateFields(form, {
       customer_id: [required("انتخاب مشتری الزامی است.")],
@@ -152,11 +133,8 @@ export default function CaseCreatePage() {
 
     try {
       const response = await casesApi.create(buildCasePayload(form, status));
-      toast.success(
-        status === "final"
-          ? "پرونده با موفقیت نهایی شد."
-          : "پرونده به‌صورت موقت ذخیره شد.",
-      );
+      toast.success(response.message || (status === "final" ? "پرونده با موفقیت نهایی شد." : "پرونده به‌صورت موقت ذخیره شد."));
+      if (response.sms_warning) toast.warning(response.sms_warning);
       navigate(`/cases/${response.data.id}`, { replace: true });
     } catch (error: unknown) {
       const message =
@@ -210,7 +188,6 @@ export default function CaseCreatePage() {
           form={form}
           errors={errors}
           customer={customer}
-          serviceOptions={serviceOptions}
           disabled={loading}
           onChange={updateField}
           onCustomerChange={handleCustomerChange}

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Edit3, Loader2, Plus, Save, Trash2, Users, X } from "lucide-react";
-import { personnelApi, type Personnel } from "../lib/api-client";
+import { personnelApi, type Personnel, type PersonnelMeta } from "../lib/api-client";
 import TextInput from "../components/ui/TextInput";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import { useToast } from "../components/ui/ToastProvider";
@@ -36,24 +36,37 @@ export default function PersonnelPage() {
   const [deleteTarget, setDeleteTarget] = useState<Personnel | null>(null);
   const [error, setError] = useState("");
 
-  const load = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const response = await personnelApi.list({ limit: 100 });
-      setItems(response.data || []);
-    } catch (err: any) {
-      const message = err?.message || "دریافت لیست پرسنل انجام نشد.";
-      setError(message);
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [search, setSearch] = useState("");
+  const [serverSearch, setServerSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState<PersonnelMeta | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    void load();
-  }, []);
+    const timer = window.setTimeout(() => { setPage(1); setServerSearch(search.trim()); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    void personnelApi.list({ search: serverSearch, page, limit: 50 })
+      .then((response) => {
+        if (cancelled) return;
+        setItems(response.data || []);
+        setMeta(response.meta || null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const message = err?.message || "دریافت لیست پرسنل انجام نشد.";
+        setError(message);
+        toast.error(message);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverSearch, page, reloadKey]);
 
   const updateField = <K extends keyof PersonnelForm>(
     key: K,
@@ -100,16 +113,14 @@ export default function PersonnelPage() {
       };
 
       if (editingId) {
-        const response = await personnelApi.update(editingId, payload);
-        setItems((previous) =>
-          previous.map((item) => (item.id === editingId ? response.data : item)),
-        );
+        await personnelApi.update(editingId, payload);
         toast.success("اطلاعات پرسنل بروزرسانی شد.");
       } else {
-        const response = await personnelApi.create(payload);
-        setItems((previous) => [response.data, ...previous]);
+        await personnelApi.create(payload);
+        setPage(1);
         toast.success("پرسنل با موفقیت ثبت شد.");
       }
+      setReloadKey((key) => key + 1);
       resetForm();
     } catch (err: any) {
       toast.error(err?.message || "ذخیره اطلاعات پرسنل انجام نشد.");
@@ -133,7 +144,8 @@ export default function PersonnelPage() {
     setDeletingId(deleteTarget.id);
     try {
       await personnelApi.remove(deleteTarget.id);
-      setItems((previous) => previous.filter((item) => item.id !== deleteTarget.id));
+      if (items.length === 1 && page > 1) setPage((prev) => prev - 1);
+      setReloadKey((key) => key + 1);
       if (editingId === deleteTarget.id) resetForm();
       setDeleteTarget(null);
       toast.success("پرسنل با موفقیت حذف شد.");
@@ -232,13 +244,14 @@ export default function PersonnelPage() {
       <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-[#1e1e1e]/50 dark:bg-[#0f0f0f]">
         <div className="border-b border-gray-100 px-5 py-4 dark:border-[#1e1e1e]/50">
           <h2 className="text-sm font-bold text-gray-900 dark:text-white">لیست پرسنل</h2>
+          <div className="mt-3"><TextInput value={search} onChange={(event) => setSearch(event.target.value)} placeholder="جستجوی نام، شماره تلفن یا سمت..." /></div>
         </div>
         {error ? (
           <div className="p-5 text-sm text-red-600">{error}</div>
         ) : loading ? (
           <div className="flex h-40 items-center justify-center"><Loader2 className="animate-spin text-blue-600" /></div>
         ) : items.length === 0 ? (
-          <div className="p-8 text-center text-sm text-gray-500">هنوز پرسنلی ثبت نشده است.</div>
+          <div className="p-8 text-center text-sm text-gray-500">{serverSearch ? "پرسنلی با این عبارت پیدا نشد." : "هنوز پرسنلی ثبت نشده است."}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-right text-sm">
@@ -266,6 +279,15 @@ export default function PersonnelPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {meta && (
+          <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3 text-xs dark:border-[#1e1e1e]/50">
+            <div className="text-gray-500 dark:text-gray-400">صفحه {meta.currentPage} از {meta.lastPage} - مجموع {meta.total} پرسنل</div>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((prev) => Math.max(1, prev - 1))} className="rounded-lg border border-gray-200 px-3 py-2 text-gray-700 disabled:opacity-50 dark:border-[#1e1e1e]/50 dark:text-gray-300">قبلی</button>
+              <button type="button" disabled={page >= meta.lastPage || loading} onClick={() => setPage((prev) => Math.min(meta.lastPage, prev + 1))} className="rounded-lg border border-gray-200 px-3 py-2 text-gray-700 disabled:opacity-50 dark:border-[#1e1e1e]/50 dark:text-gray-300">بعدی</button>
+            </div>
           </div>
         )}
       </section>

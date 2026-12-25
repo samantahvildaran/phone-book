@@ -51,6 +51,10 @@ function paymentLabel(value?: CustomerCase["payment_method"]) {
       return "چک";
     case "card_reader":
       return "کارت‌خوان";
+    case "bank_transfer":
+      return "واریز";
+    case "debt":
+      return "بدهکاری";
     default:
       return "-";
   }
@@ -211,6 +215,7 @@ export default function CaseDetailsPage() {
         const response = await casesApi.finalize(item.id);
         setItem(response.data);
         toast.success(response.message);
+        if (response.sms_warning) toast.warning(response.sms_warning);
       } else {
         await casesApi.remove(item.id);
         toast.success(

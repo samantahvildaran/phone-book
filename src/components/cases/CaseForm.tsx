@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import {
   contactsApi,
+  CONTACTS_PAGE_SIZE,
   type CustomerCasePayload,
   type CustomerCaseStatus,
   type CustomerLookup,
@@ -16,7 +17,8 @@ import TextInput from "../ui/TextInput";
 import Textarea from "../ui/Textarea";
 import Dropdown, { type DropdownOption } from "../ui/Dropdown";
 import JalaliDatePicker from "../ui/JalaliDatePicker";
-import MultiSelect, { type MultiSelectOption } from "../ui/MultiSelect";
+import MultiSelect from "../ui/MultiSelect";
+import { useServiceSearch, serviceOption } from "../../hooks/useCatalogSearch";
 import MoneyInput from "../ui/MoneyInput";
 import TimePicker from "../ui/TimePicker";
 
@@ -123,7 +125,6 @@ type CaseFormProps = {
   form: CaseFormState;
   errors: ValidationErrors<CaseFormState>;
   customer: CustomerLookup | null;
-  serviceOptions: MultiSelectOption[];
   disabled?: boolean;
   onChange: <K extends keyof CaseFormState>(
     key: K,
@@ -143,6 +144,8 @@ const paymentOptions: DropdownOption[] = [
   { label: "نقد", value: "cash" },
   { label: "چک", value: "check" },
   { label: "کارت‌خوان", value: "card_reader" },
+  { label: "واریز", value: "bank_transfer" },
+  { label: "بدهکاری", value: "debt" },
 ];
 
 function Section({
@@ -250,11 +253,11 @@ export default function CaseForm({
   form,
   errors,
   customer,
-  serviceOptions,
   disabled,
   onChange,
   onCustomerChange,
 }: CaseFormProps) {
+  const serviceSearch = useServiceSearch(form.service_ids);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerItems, setCustomerItems] = useState<CustomerLookup[]>([]);
   const [customersLoading, setCustomersLoading] = useState(false);
@@ -267,7 +270,8 @@ export default function CaseForm({
       try {
         const response = await contactsApi.list({
           search: customerSearch.trim() || undefined,
-          limit: 30,
+          page: 1,
+          limit: CONTACTS_PAGE_SIZE,
         });
 
         if (!cancelled) {
@@ -339,7 +343,12 @@ export default function CaseForm({
           <MultiSelect
             label="خدمات مورد نیاز بیمار"
             value={form.service_ids}
-            options={serviceOptions}
+            options={serviceSearch.items.map((service) => serviceOption(service, form.service_ids))}
+            selectedOptions={serviceSearch.selected.map((service) => serviceOption(service, form.service_ids))}
+            onSearchChange={serviceSearch.setSearch}
+            filterLocally={false}
+            loading={serviceSearch.loading}
+            emptyText={serviceSearch.error || "خدمتی با این عبارت پیدا نشد."}
             onChange={(value) => onChange("service_ids", value)}
             error={errors.service_ids}
             disabled={disabled}
@@ -370,6 +379,7 @@ export default function CaseForm({
           <JalaliDatePicker
             label="تاریخ"
             value={form.case_date}
+            disabled={disabled}
             onChange={(value) => onChange("case_date", value)}
             placeholder="انتخاب تاریخ"
           />
@@ -385,6 +395,7 @@ export default function CaseForm({
           <JalaliDatePicker
             label="تاریخ مأموریت"
             value={form.mission_date}
+            disabled={disabled}
             onChange={(value) => onChange("mission_date", value)}
             placeholder="انتخاب تاریخ مأموریت"
           />
@@ -650,6 +661,7 @@ export default function CaseForm({
           <JalaliDatePicker
             label="تاریخ پایان مأموریت"
             value={form.mission_end_date}
+            disabled={disabled}
             onChange={(value) => onChange("mission_end_date", value)}
             placeholder="انتخاب تاریخ پایان مأموریت"
           />

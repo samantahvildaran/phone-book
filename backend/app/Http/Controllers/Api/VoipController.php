@@ -8,48 +8,37 @@ use App\Http\Requests\VoipLookupRequest;
 use App\Http\Resources\CustomerResource;
 use App\Services\AsteriskService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class VoipController extends Controller
 {
-    public function incoming(AsteriskService $asterisk): JsonResponse
+    public function incoming(Request $request, AsteriskService $asterisk): JsonResponse
     {
         try {
-            // از cache بخون (از listener دائمی پر میشه)
-            $cachedCalls = Cache::get('voip-incoming:all', []);
-
-            // اگه cache خالی بود، polling قدیمی رو تست کن (fallback)
-            if (empty($cachedCalls)) {
-                $call = $asterisk->pollIncomingCall();
-                if ($call) {
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'تماس ورودی دریافت شد.',
-                        'data' => [
-                            ...$call,
-                            'is_new' => true,
-                            'customer' => $asterisk->findCustomer($call['number'])
-                                ? new CustomerResource($asterisk->findCustomer($call['number']))
-                                : null,
-                        ],
-                    ]);
+            $after = (string) $request->query('after', '');
+            $calls = array_values(array_filter(Cache::get('voip-incoming:all', []), fn ($call) => ($call['received_at'] ?? 0) >= time() - 60));
+            $index = 0;
+            foreach ($calls as $position => $candidate) {
+                if ((string) ($candidate['unique_id'] ?? '') === $after && $after !== '') {
+                    $index = $position + 1;
+                    break;
                 }
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'تماس ورودی وجود ندارد.',
-                    'data' => null,
-                ]);
+            }
+            $call = $calls[$index] ?? null;
+            if (!$call && !Cache::has('voip-incoming:heartbeat')) {
+                $fallback = $asterisk->pollIncomingCall();
+                if ($fallback && (string) (($fallback['unique_id'] ?? null) ?: $fallback['number']) !== $after) {
+                    $call = $fallback;
+                }
+            }
+            if (!$call) {
+                return response()->json(['success' => true, 'message' => 'تماس ورودی وجود ندارد.', 'data' => null]);
             }
 
-            // از cache بخون
-            $call = array_shift($cachedCalls);
-            Cache::put('voip-incoming:all', $cachedCalls, now()->addSeconds(30));
-
             $customer = $asterisk->findCustomer($call['number']);
-
             return response()->json([
                 'success' => true,
                 'message' => 'تماس ورودی دریافت شد.',
@@ -61,12 +50,7 @@ class VoipController extends Controller
             ]);
         } catch (Throwable $exception) {
             Log::warning('Asterisk incoming call check failed', ['message' => $exception->getMessage()]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'ارتباط با مرکز تلفن برقرار نشد.',
-                'data' => null,
-            ], 503);
+            return response()->json(['success' => false, 'message' => 'ارتباط با مرکز تلفن برقرار نشد.', 'data' => null], 503);
         }
     }
 

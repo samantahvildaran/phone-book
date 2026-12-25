@@ -63,4 +63,20 @@ class VoipApiTest extends TestCase
             ->assertJsonPath('data.number', '09120000000')
             ->assertJsonPath('data.customer', null);
     }
+    #[Test]
+    public function cached_incoming_call_is_available_to_multiple_operators(): void
+    {
+        Sanctum::actingAs(new User(['id' => 1, 'name' => 'Tester', 'username' => 'tester']));
+        \Illuminate\Support\Facades\Cache::put('voip-incoming:heartbeat', true, 30);
+        \Illuminate\Support\Facades\Cache::put('voip-incoming:all', [[
+            'number' => '909123456789', 'unique_id' => 'call-1', 'status' => 'ringing', 'received_at' => time(),
+        ]], 60);
+        $this->mock(AsteriskService::class, function ($mock) {
+            $mock->shouldReceive('findCustomer')->twice()->with('909123456789')->andReturn(null);
+            $mock->shouldNotReceive('pollIncomingCall');
+        });
+        $this->getJson('/api/voip/incoming')->assertOk()->assertJsonPath('data.unique_id', 'call-1');
+        $this->getJson('/api/voip/incoming')->assertOk()->assertJsonPath('data.unique_id', 'call-1');
+        $this->getJson('/api/voip/incoming?after=call-1')->assertOk()->assertJsonPath('data', null);
+    }
 }
