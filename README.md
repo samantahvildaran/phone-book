@@ -1,121 +1,123 @@
 # PhoneBook
 
-سامانه داخلی مدیریت مشتریان، پرونده‌ها، خدمات، تماس تلفنی و پیامک. فرانت‌اند با React و TypeScript ساخته شده و بک‌اند Laravel API را روی همان دامنه یا سرور جدا ارائه می‌دهد.
+PhoneBook is a customer, case, service, call, and SMS management system. The frontend is built with React and TypeScript, and the backend is a Laravel API.
 
-این مخزن نسخه فعلی پروژه `phone-book` است و شامل پنل کاربری، API، اتصال Asterisk و ارسال پیامک از طریق سامانه 1b1 می‌شود.
+This repository contains the current `phone-book` project: the operator panel, API, Asterisk integration, and SMS delivery through the 1b1 service.
 
-## امکانات
+## Features
 
-- ورود، خروج، پروفایل و تغییر رمز عبور با Laravel Sanctum
-- داشبورد آماری و گزارش تماس‌های امروز، دیروز و هفته
-- ثبت، جستجو، ویرایش و حذف مشتری
-- پرونده مشتری با امکان ثبت نهایی
-- فهرست خدمات و ثبت درخواست خدمت
-- مدیریت پرسنل
-- گزارش درخواست خدمات امروز، هفته و ماه
-- تماس ورودی و خروجی از طریق Asterisk AMI
-- نمایش نام تماس‌گیرنده و جستجوی مشتری با شماره
-- ارسال پیامک تکی و گروهی، تنظیمات پیامک و گزارش ارسال
-- تعریف کاربران و سطح دسترسی منوها
-- رابط فارسی و راست‌به‌چپ با تاریخ جلالی
+- Sign in, sign out, profile, and password change with Laravel Sanctum
+- Dashboard statistics and call reports for today, yesterday, and this week
+- Create, search, edit, and delete customers
+- Customer cases with a finalization step
+- Service catalog and service requests
+- Personnel management
+- Service-request reports for today, this week, and this month
+- Incoming and outgoing calls through Asterisk AMI
+- Caller-name lookup by phone number
+- Single and bulk SMS, SMS settings, and delivery logs
+- User and menu-permission management
+- Persian, right-to-left interface with Jalali dates
 
-## پشته فناوری
+## Tech stack
 
-| بخش | فناوری |
+| Layer | Technology |
 | --- | --- |
-| فرانت‌اند | React 19، TypeScript، Vite، Tailwind CSS 4، React Router |
-| بک‌اند | PHP 8.3+، Laravel 13، Sanctum |
-| پایگاه داده | MySQL |
-| تلفن | Asterisk AMI روی پورت 5038 |
-| پیامک | API سامانه 1b1 |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router |
+| Backend | PHP 8.3+, Laravel 13, Sanctum |
+| Database | MySQL |
+| Telephony | Asterisk AMI on port 5038 |
+| SMS | 1b1 API |
 
-## ساختار مخزن
+## Repository layout
 
 ```text
 phone-book/
-  src/                  فرانت‌اند React
-  public/               فایل‌های عمومی فرانت
-  backend/              API لاراول
-    app/                کنترلرها، مدل‌ها، سرویس‌ها و فرمان‌ها
-    database/           migration و seeder
-    routes/api.php      مسیرهای API
-    tests/              تست‌های بک‌اند
-  docs/ASTERISK.md      راهنمای اتصال VoIP
-  .env.example          نمونه تنظیمات فرانت
-  backend/.env.example  نمونه تنظیمات بک‌اند
+  src/                  React frontend
+  public/               Public frontend assets
+  backend/              Laravel API
+    app/                Controllers, models, services, and commands
+    database/           Migrations and seeders
+    routes/api.php      API routes
+    tests/              Backend tests
+  docs/ASTERISK.md      VoIP setup notes
+  .env.example          Frontend environment sample
+  backend/.env.example  Backend environment sample
 ```
 
-## پیش‌نیازها
+## Requirements
 
-- Node.js 20 یا جدیدتر
-- PHP 8.3 یا جدیدتر
+- Node.js 20 or newer
+- PHP 8.3 or newer
 - Composer
 - MySQL
-- برای تماس تلفنی: سرور Asterisk با AMI فعال
-- برای پیامک: حساب و کلید API سامانه 1b1
+- An Asterisk server with AMI enabled, if telephony is required
+- A 1b1 account and API credentials, if SMS is required
 
-## راه‌اندازی محلی
+## Local setup
 
-### 1. بک‌اند
+### 1. Backend
 
 ```bash
 cd backend
-copy .env.example .env
+cp .env.example .env
 composer install
 php artisan key:generate
 ```
 
-در فایل `backend/.env` این موارد را تنظیم کنید:
+On Windows, use `copy` instead of `cp`.
 
-- اتصال دیتابیس (`DB_*`)
-- آدرس فرانت و دامنه Sanctum
-- در صورت نیاز، مشخصات Asterisk و پیامک
+Set these values in `backend/.env`:
 
-سپس دیتابیس را بسازید:
+- Database connection (`DB_*`)
+- Frontend URL and Sanctum domain
+- Asterisk and SMS settings, if needed
+
+Then create the database:
 
 ```bash
 php artisan migrate --seed
 php artisan serve
 ```
 
-API به‌صورت پیش‌فرض روی `http://127.0.0.1:8000` بالا می‌آید.
+The API starts at `http://127.0.0.1:8000` by default.
 
-کاربر اولیه بعد از seed:
+The seeded administrator account is:
 
-- نام کاربری: `admin`
-- رمز عبور: `admin`
+- Username: `admin`
+- Password: `admin`
 
-بعد از اولین ورود، رمز را عوض کنید.
+Change this password after the first sign-in.
 
-### 2. فرانت‌اند
+### 2. Frontend
 
-در ریشه پروژه:
+From the repository root:
 
 ```bash
-copy .env.example .env
+cp .env.example .env
 npm install
 npm run dev
 ```
 
-مقدار `VITE_API_BASE_URL` باید به API اشاره کند، مثلاً:
+`VITE_API_BASE_URL` must point to the API, for example:
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000/api
 ```
 
-فرانت معمولاً روی `http://localhost:5173` اجرا می‌شود.
+The frontend usually runs at `http://localhost:5173`.
 
-## ساخت نسخه Production
+## Production build
 
-فرانت:
+Frontend:
 
 ```bash
 npm run build
 ```
 
-خروجی در پوشه `dist/` ساخته می‌شود.
+The build output is written to `dist/`.
 
-بک‌اند:
+Backend:
 
 ```bash
 cd backend
@@ -125,36 +127,36 @@ php artisan config:cache
 php artisan route:cache
 ```
 
-فرانت ساخته‌شده را می‌توان با وب‌سرور کنار API سرو کرد. در این حالت `VITE_API_BASE_URL` باید روی مسیر `/api` همان دامنه تنظیم شود.
+The built frontend can be served next to the API. In that case, set `VITE_API_BASE_URL` to `/api` on the same domain.
 
-## متغیرهای مهم محیطی
+## Environment variables
 
-### فرانت
+### Frontend
 
-| متغیر | کاربرد |
+| Variable | Purpose |
 | --- | --- |
-| `VITE_API_BASE_URL` | آدرس پایه API، شامل `/api` |
+| `VITE_API_BASE_URL` | API base URL, including `/api` |
 
-### بک‌اند
+### Backend
 
-| متغیر | کاربرد |
+| Variable | Purpose |
 | --- | --- |
-| `APP_URL` | آدرس عمومی بک‌اند |
-| `FRONTEND_URL` | آدرس فرانت |
-| `SANCTUM_STATEFUL_DOMAINS` | دامنه‌های مجاز نشست |
-| `DB_*` | اتصال MySQL |
-| `ASTERISK_HOST` | IP سرور Asterisk |
-| `ASTERISK_AMI_PORT` | پورت AMI، معمولاً 5038 |
-| `ASTERISK_AMI_USERNAME` | کاربر AMI |
-| `ASTERISK_AMI_SECRET` | رمز AMI |
-| `ASTERISK_OUTBOUND_MODE` | `ami` یا `http` |
-| `SMS_API_BASE_URL` | آدرس API پیامک |
-| `SMS_API_TOKEN` | توکن پیامک در صورت استفاده |
-| `SMS_SOURCE_ADDRESS` | شماره فرستنده |
+| `APP_URL` | Public backend URL |
+| `FRONTEND_URL` | Frontend URL |
+| `SANCTUM_STATEFUL_DOMAINS` | Allowed session domains |
+| `DB_*` | MySQL connection |
+| `ASTERISK_HOST` | Asterisk server IP |
+| `ASTERISK_AMI_PORT` | AMI port, usually 5038 |
+| `ASTERISK_AMI_USERNAME` | AMI username |
+| `ASTERISK_AMI_SECRET` | AMI secret |
+| `ASTERISK_OUTBOUND_MODE` | `ami` or `http` |
+| `SMS_API_BASE_URL` | SMS API URL |
+| `SMS_API_TOKEN` | SMS token, if used |
+| `SMS_SOURCE_ADDRESS` | Sender number |
 
-مقادیر واقعی را فقط در فایل `.env` بگذارید. فایل‌های `.env` نباید وارد مخزن شوند.
+Keep real values only in `.env`. Do not commit `.env` files.
 
-## فرمان‌های مفید بک‌اند
+## Useful backend commands
 
 ```bash
 php artisan voip:listen
@@ -163,75 +165,75 @@ php artisan sms:repair-errors
 php artisan test
 ```
 
-- `voip:listen` رویدادهای تماس ورودی Asterisk را به‌صورت دائم می‌خواند.
-- `voip:caller-name` نام ذخیره‌شده تماس‌گیرنده را برای یکپارچه‌سازی داخلی برمی‌گرداند.
-- `sms:repair-errors` کدهای خطای قدیمی 1b1 را که به‌اشتباه موفق ثبت شده‌اند پیدا می‌کند. برای اعمال تغییر از `--apply` استفاده کنید.
+- `voip:listen` keeps reading incoming Asterisk call events.
+- `voip:caller-name` returns the stored caller name for a local PBX integration.
+- `sms:repair-errors` finds old 1b1 error codes that were stored as successful IDs. Use `--apply` to persist the correction.
 
-جزئیات AMI در `docs/ASTERISK.md` آمده است.
+AMI details are in `docs/ASTERISK.md`.
 
-## مسیرهای اصلی پنل
+## Main panel routes
 
-| مسیر | صفحه |
+| Route | Page |
 | --- | --- |
-| `/auth/login` | ورود |
-| `/` | داشبورد |
-| `/calls/today` | تماس‌های امروز |
-| `/contacts` | مشتریان |
-| `/cases` | پرونده‌ها |
-| `/services` | خدمات |
-| `/personnel` | پرسنل |
-| `/service-requests/today` | درخواست خدمات امروز |
-| `/settings` | تنظیمات پیامک |
-| `/sms/logs` | گزارش پیامک |
-| `/settings/users` | کاربران و دسترسی‌ها |
-| `/profile` | پروفایل |
+| `/auth/login` | Sign in |
+| `/` | Dashboard |
+| `/calls/today` | Today's calls |
+| `/contacts` | Customers |
+| `/cases` | Cases |
+| `/services` | Services |
+| `/personnel` | Personnel |
+| `/service-requests/today` | Today's service requests |
+| `/settings` | SMS settings |
+| `/sms/logs` | SMS logs |
+| `/settings/users` | Users and permissions |
+| `/profile` | Profile |
 
-دسترسی منوها از روی permission کاربر کنترل می‌شود. کاربر `Super Admin` به همه بخش‌ها دسترسی دارد.
+Menu access is controlled by the user's permissions. A `Super Admin` can access every section.
 
 ## API
 
-همه مسیرهای محافظت‌شده به هدر زیر نیاز دارند:
+Protected routes require:
 
 ```http
 Authorization: Bearer <token>
 Accept: application/json
 ```
 
-نمونه‌ها:
+Examples:
 
-| Method | Path | توضیح |
+| Method | Path | Description |
 | --- | --- | --- |
-| POST | `/api/auth/login` | ورود و دریافت توکن |
-| GET | `/api/auth/profile` | پروفایل کاربر جاری |
-| GET | `/api/dashboard/stats` | آمار داشبورد |
-| GET | `/api/customers` | فهرست مشتریان |
-| GET | `/api/cases` | فهرست پرونده‌ها |
-| GET | `/api/services` | فهرست خدمات |
-| GET | `/api/personnel` | فهرست پرسنل |
-| GET | `/api/voip/incoming` | تماس ورودی جاری |
-| POST | `/api/voip/call` | برقراری تماس خروجی |
-| POST | `/api/sms/send` | ارسال پیامک |
+| POST | `/api/auth/login` | Sign in and receive a token |
+| GET | `/api/auth/profile` | Current user profile |
+| GET | `/api/dashboard/stats` | Dashboard statistics |
+| GET | `/api/customers` | Customer list |
+| GET | `/api/cases` | Case list |
+| GET | `/api/services` | Service list |
+| GET | `/api/personnel` | Personnel list |
+| GET | `/api/voip/incoming` | Current incoming call |
+| POST | `/api/voip/call` | Place an outgoing call |
+| POST | `/api/sms/send` | Send an SMS |
 
-مسیرهای کامل در `backend/routes/api.php` تعریف شده‌اند.
+The full route list is in `backend/routes/api.php`.
 
-## تست
+## Tests
 
 ```bash
 cd backend
 php artisan test
 ```
 
-برای فرانت:
+Frontend:
 
 ```bash
 npm run lint
 npm run build
 ```
 
-## امنیت
+## Security
 
-- فایل‌های `.env`، `api.key` و خروجی‌های محلی را commit نکنید.
-- رمز AMI، توکن پیامک و رمز دیتابیس را فقط روی سرور نگه دارید.
-- پورت AMI را فقط برای IP سرور اپلیکیشن باز کنید.
-- حساب `admin` را بعد از نصب تغییر دهید.
-- در محیط واقعی `APP_DEBUG=false` باشد.
+- Do not commit `.env`, `api.key`, or local output files.
+- Keep the AMI secret, SMS token, and database password on the server only.
+- Open the AMI port only to the application server IP.
+- Change the `admin` account after installation.
+- Set `APP_DEBUG=false` in production.
